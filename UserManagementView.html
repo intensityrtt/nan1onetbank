@@ -1,0 +1,351 @@
+<!-- UserManagementView.html -->
+<div class="row fade-in">
+  <div class="col-12">
+    
+    <!-- PENDING APPROVALS SECTION -->
+    <div class="card glass-card mb-4">
+      <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-warning mb-0"><i class="fa-solid fa-user-clock me-2"></i> คำขอลงทะเบียนรอการอนุมัติ</h5>
+        <span class="badge bg-warning text-dark" id="pending-users-count">0 รายการ</span>
+      </div>
+      
+      <div class="card-body px-4 pb-4">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle" id="pending-users-table">
+            <thead class="table-light">
+              <tr>
+                <th>Username</th>
+                <th>ชื่อ-นามสกุล</th>
+                <th>ตำแหน่ง</th>
+                <th>สถานศึกษา/ที่ทำงาน</th>
+                <th>กลุ่มโรงเรียน</th>
+                <th>สมัครเมื่อวันที่</th>
+                <th class="text-center" style="width: 200px;">จัดการคำขอ</th>
+              </tr>
+            </thead>
+            <tbody id="pending-users-tbody">
+              <!-- Dynamic -->
+              <tr>
+                <td colspan="7" class="text-center text-secondary py-4">ไม่มีข้อมูลคำขอลงทะเบียนใหม่</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM USERS MANAGEMENT SECTION -->
+    <div class="card glass-card">
+      <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-primary mb-0"><i class="fa-solid fa-users me-2"></i> สมาชิกในระบบคลังข้อสอบทั้งหมด</h5>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="text" class="form-control form-control-sm" id="user-search-input" placeholder="ค้นหาสมาชิก..." style="width: 200px;">
+          <span class="badge bg-primary" id="all-users-count">0 คน</span>
+        </div>
+      </div>
+      
+      <div class="card-body px-4 pb-4">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle" id="all-users-table">
+            <thead class="table-light">
+              <tr>
+                <th>Username</th>
+                <th>ชื่อ-นามสกุล</th>
+                <th>ตำแหน่ง</th>
+                <th>สถานศึกษา/ที่ทำงาน</th>
+                <th>กลุ่มโรงเรียน</th>
+                <th>ระดับสิทธิ์</th>
+                <th>สถานะใช้งาน</th>
+                <th class="text-center" style="width: 400px;">เครื่องมือ</th>
+              </tr>
+            </thead>
+            <tbody id="all-users-tbody">
+              <!-- Dynamic -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let cachedUsers = [];
+
+  // Initialize and load user table
+  function initUserManagementView() {
+    loadUsersList();
+  }
+
+  // Load user data
+  function loadUsersList() {
+    callBackend('getUsersList')
+      .then(function(res) {
+        if (res && res.success && res.users) {
+          cachedUsers = res.users;
+          renderUsersTables(res.users);
+        } else {
+          notify('โหลดข้อมูลสมาชิกล้มเหลว', (res && res.error) ? res.error : 'ไม่สามารถดึงข้อมูลได้', 'error');
+        }
+      })
+      .catch(function(err) {
+        notify('ข้อผิดพลาดระบบ', err.message, 'error');
+      });
+  }
+
+  // Render tables
+  function renderUsersTables(users) {
+    const pendingTbody = document.getElementById('pending-users-tbody');
+    const allTbody = document.getElementById('all-users-tbody');
+    const searchQuery = document.getElementById('user-search-input').value.toLowerCase().trim();
+    
+    // Clear
+    pendingTbody.innerHTML = '';
+    allTbody.innerHTML = '';
+    
+    let pendingCount = 0;
+    let totalCount = 0;
+
+    users.forEach(u => {
+      // 1. Render Pending users
+      if (u.Status === 'Pending') {
+        pendingCount++;
+        const dateStr = u.CreatedAt ? new Date(u.CreatedAt).toLocaleDateString('th-TH', {
+          timeZone: 'Asia/Bangkok',
+          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        }) : '-';
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><strong>${u.Username}</strong></td>
+          <td>${u.Title || ''}${u.FirstName} ${u.LastName}</td>
+          <td>${u.Position || ''}</td>
+          <td>${u.Workplace || ''}</td>
+          <td>${u.SchoolGroup || '-'}</td>
+          <td>${dateStr} น.</td>
+          <td class="text-center">
+            <button class="btn btn-success btn-sm fw-bold me-1" onclick="handleUserApproval('${u.Username}', 'Approved')">
+              <i class="fa-solid fa-check"></i> อนุมัติ
+            </button>
+            <button class="btn btn-outline-danger btn-sm fw-bold" onclick="handleUserApproval('${u.Username}', 'Rejected')">
+              <i class="fa-solid fa-times"></i> ปฏิเสธ
+            </button>
+          </td>
+        `;
+        pendingTbody.appendChild(row);
+      }
+
+      // 2. Render all users based on search filter
+      const matchesSearch = !searchQuery || 
+        u.Username.toLowerCase().includes(searchQuery) ||
+        u.FirstName.toLowerCase().includes(searchQuery) ||
+        u.LastName.toLowerCase().includes(searchQuery) ||
+        (u.Workplace && u.Workplace.toLowerCase().includes(searchQuery)) ||
+        (u.SchoolGroup && u.SchoolGroup.toLowerCase().includes(searchQuery));
+
+      if (matchesSearch) {
+        totalCount++;
+        const isSelf = u.Username === localStorage.getItem('onet_auth_user');
+        
+        let roleBadge = `<span class="badge bg-secondary">ผู้ใช้งานทั่วไป</span>`;
+        if (u.Role === 'Admin') {
+          roleBadge = `<span class="badge bg-primary">ผู้ดูแลระบบ</span>`;
+        }
+
+        let statusBadge = `<span class="badge bg-success">ปกติ</span>`;
+        if (u.Status === 'Pending') {
+          statusBadge = `<span class="badge bg-warning text-dark">รออนุมัติ</span>`;
+        } else if (u.Status === 'Rejected') {
+          statusBadge = `<span class="badge bg-danger">ปฏิเสธ</span>`;
+        }
+
+        // Action options
+        let actionButtons = '';
+        if (isSelf) {
+          actionButtons = `<span class="text-muted small italic">บัญชีปัจจุบันของคุณ</span>`;
+        } else {
+          const newRole = u.Role === 'Admin' ? 'User' : 'Admin';
+          const roleBtnText = u.Role === 'Admin' ? 'ลดสิทธิ์เป็นผู้ใช้' : 'เลื่อนสิทธิ์เป็น Admin';
+          const roleBtnColor = u.Role === 'Admin' ? 'btn-outline-secondary' : 'btn-outline-primary';
+          
+          let suspendBtn = '';
+          if (u.Status === 'Approved') {
+            suspendBtn = `
+              <button class="btn btn-outline-danger btn-sm fw-bold" onclick="handleUserApproval('${u.Username}', 'Rejected')">
+                <i class="fa-solid fa-ban me-1"></i> ระงับการใช้งาน
+              </button>
+            `;
+          } else {
+            suspendBtn = `
+              <button class="btn btn-outline-success btn-sm fw-bold" onclick="handleUserApproval('${u.Username}', 'Approved')">
+                <i class="fa-solid fa-key me-1"></i> ปลดระงับ/อนุมัติ
+              </button>
+            `;
+          }
+
+          actionButtons = `
+            <button class="btn ${roleBtnColor} btn-sm fw-bold me-1" onclick="handleRoleChange('${u.Username}', '${newRole}')">
+              <i class="fa-solid fa-user-gear me-1"></i> ${roleBtnText}
+            </button>
+            <button class="btn btn-outline-warning btn-sm fw-bold me-1" onclick="handleResetPassword('${u.Username}')">
+              <i class="fa-solid fa-key me-1"></i> รีเซ็ตรหัสผ่าน
+            </button>
+            ${suspendBtn}
+          `;
+        }
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><strong>${u.Username}</strong></td>
+          <td>${u.Title || ''}${u.FirstName} ${u.LastName}</td>
+          <td>${u.Position || ''}</td>
+          <td>${u.Workplace || ''}</td>
+          <td>${u.SchoolGroup || '-'}</td>
+          <td>${roleBadge}</td>
+          <td>${statusBadge}</td>
+          <td class="text-center">${actionButtons}</td>
+        `;
+        allTbody.appendChild(row);
+      }
+    });
+
+    document.getElementById('pending-users-count').innerText = `${pendingCount} รายการ`;
+    document.getElementById('all-users-count').innerText = `${totalCount} คน`;
+
+    if (pendingCount === 0) {
+      pendingTbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center text-secondary py-4">ไม่มีข้อมูลคำขอลงทะเบียนใหม่</td>
+        </tr>
+      `;
+    }
+  }
+
+  // Handle Approve/Reject status
+  async function handleUserApproval(username, status) {
+    const title = status === 'Approved' ? 'ยืนยันการอนุมัติ?' : 'ยืนยันการระงับ/ปฏิเสธสิทธิ์?';
+    const text = status === 'Approved' 
+      ? `อนุมัติบัญชีผู้ใช้ "${username}" เข้าใช้งานคลังข้อสอบ`
+      : `ปฏิเสธ/ระงับบัญชีผู้ใช้ "${username}" ไม่ให้เข้าคลังข้อสอบ`;
+
+    const confirm = await Swal.fire({
+      title: title,
+      text: text,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยัน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: status === 'Approved' ? '#198754' : '#d33'
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    showLoader('กำลังดำเนินการแก้ไขสถานะผู้ใช้...');
+
+    callBackend('changeUserStatus', [username, { Status: status }])
+      .then(function(res) {
+        hideLoader();
+        if (res && res.success) {
+          notify('ทำรายการสำเร็จ', `ปรับปรุงสถานะผู้ใช้งาน ${username} เรียบร้อยแล้ว`, 'success');
+          loadUsersList();
+        } else {
+          notify('เกิดข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถดำเนินการได้', 'error');
+        }
+      })
+      .catch(function(err) {
+        hideLoader();
+        notify('ข้อผิดพลาดระบบ', err.message, 'error');
+      });
+  }
+
+  // Handle Role updates
+  async function handleRoleChange(username, newRole) {
+    const roleText = newRole === 'Admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ใช้งานทั่วไป (General User)';
+    const confirm = await Swal.fire({
+      title: 'ต้องการเปลี่ยนสิทธิ์การเข้าถึง?',
+      text: `เปลี่ยนระดับสิทธิ์ของผู้ใช้งาน "${username}" เป็น "${roleText}"`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยัน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#0d6efd'
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    showLoader('กำลังเปลี่ยนสิทธิ์ผู้ใช้...');
+
+    callBackend('changeUserStatus', [username, { Role: newRole }])
+      .then(function(res) {
+        hideLoader();
+        if (res && res.success) {
+          notify('ทำรายการสำเร็จ', `เปลี่ยนสิทธิ์ผู้ใช้งาน ${username} เป็น ${newRole} เรียบร้อยแล้ว`, 'success');
+          loadUsersList();
+        } else {
+          notify('เกิดข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถดำเนินการได้', 'error');
+        }
+      })
+      .catch(function(err) {
+        hideLoader();
+        notify('ข้อผิดพลาดระบบ', err.message, 'error');
+      });
+  }
+
+  // Handle Reset Password
+  async function handleResetPassword(username) {
+    const { value: newPassword } = await Swal.fire({
+      title: 'รีเซ็ตรหัสผ่านสำหรับ: ' + username,
+      input: 'password',
+      inputLabel: 'กรอกรหัสผ่านใหม่',
+      inputPlaceholder: 'อย่างน้อย 6 ตัวอักษร',
+      inputAttributes: {
+        autocapitalize: 'off',
+        autocorrect: 'off'
+      },
+      showCancelButton: true,
+      confirmButtonText: 'บันทึก',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#0d6efd',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'กรุณากรอกรหัสผ่านใหม่!';
+        }
+        if (value.length < 6) {
+          return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร!';
+        }
+      }
+    });
+
+    if (!newPassword) return;
+
+    showLoader('กำลังบันทึกรหัสผ่านใหม่...');
+
+    // Hash the password on client-side before sending to server (consistent with other hash behaviors)
+    const passHash = await sha256Hex(newPassword);
+
+    callBackend('changeUserStatus', [username, { Password: 'sha256:' + passHash }])
+      .then(function(res) {
+        hideLoader();
+        if (res && res.success) {
+          Swal.fire({
+            title: 'รีเซ็ตรหัสผ่านสำเร็จ!',
+            text: `เปลี่ยนรหัสผ่านสำหรับผู้ใช้ "${username}" เรียบร้อยแล้ว`,
+            icon: 'success',
+            confirmButtonColor: '#198754'
+          });
+        } else {
+          notify('เกิดข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถเปลี่ยนรหัสผ่านได้', 'error');
+        }
+      })
+      .catch(function(err) {
+        hideLoader();
+        notify('ข้อผิดพลาดระบบ', err.message, 'error');
+      });
+  }
+
+  // Bind search input to filter rendering
+  document.getElementById('user-search-input').addEventListener('input', function() {
+    renderUsersTables(cachedUsers);
+  });
+</script>

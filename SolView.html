@@ -1,0 +1,728 @@
+<!-- SolView.html -->
+<div class="row">
+  <!-- Upload and Setup Card -->
+  <div class="col-md-4 mb-4">
+    <div class="card glass-card">
+      <div class="card-header bg-transparent border-0 pt-4 px-4">
+        <h5 class="fw-bold"><i class="fa-solid fa-file-pdf text-success me-2"></i> ตั้งค่าไฟล์เฉลย O-NET</h5>
+      </div>
+      <div class="card-body px-4 pb-4">
+        <form id="sol-upload-form">
+          <div class="mb-3">
+            <label class="form-label fw-bold">ระดับชั้น (Grade)</label>
+            <select class="form-select" id="sol-import-grade" required>
+              <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+              <option value="ม.3" selected>มัธยมศึกษาปีที่ 3 (ม.3)</option>
+              <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+            </select>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label fw-bold">วิชา (Subject)</label>
+            <select class="form-select" id="sol-import-subject" required>
+              <option value="คณิตศาสตร์" selected>คณิตศาสตร์</option>
+              <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+              <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+              <option value="ภาษาไทย">ภาษาไทย</option>
+            </select>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label fw-bold">ปีการศึกษา (Year)</label>
+            <input type="number" class="form-select" id="sol-import-year" value="2568" min="2540" max="2600" required>
+          </div>
+          
+          <div class="mb-4">
+            <label class="form-label fw-bold">เลือกไฟล์ PDF เฉลยละเอียดต้นฉบับ</label>
+            <input class="form-control" type="file" id="sol-pdf-file-input" accept="application/pdf" required>
+            <div class="form-text text-muted">ระบบจะจับคู่อัตโนมัติกับข้อสอบที่มีอยู่ตาม ปีการศึกษา ระดับชั้น และวิชา</div>
+          </div>
+          
+          <button type="button" class="btn btn-success w-100 py-2.5 fw-bold" id="sol-start-process-btn" disabled>
+            <i class="fa-solid fa-play me-2"></i> เริ่มอัปโหลดและวิเคราะห์เฉลยละเอียด
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Processing Status and Bounding Box View -->
+  <div class="col-md-8 mb-4">
+    <div class="card glass-card h-100">
+      <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold"><i class="fa-solid fa-microchip text-success me-2"></i> หน้าจอแสดงผลการประมวลผลและการจัดกรอบเฉลย</h5>
+        <span class="badge bg-success d-none" id="sol-processing-page-badge">หน้า 1 / 1</span>
+      </div>
+      
+      <div class="card-body px-4 pb-4">
+        <!-- Dashboard Initial State -->
+        <div id="sol-placeholder" class="text-center py-5 text-secondary">
+          <i class="fa-solid fa-folder-open fa-4x mb-3 text-muted"></i>
+          <p class="lead">กรุณาเลือกไฟล์ PDF เฉลย และกดปุ่มเริ่มทำงานเพื่อวิเคราะห์ข้อสอบ</p>
+        </div>
+
+        <!-- Processing Queue & Logs -->
+        <div id="sol-processing-logs" class="d-none mb-4">
+          <h6 class="fw-bold">สถานะความคืบหน้า:</h6>
+          <div class="progress mb-3" style="height: 20px;">
+            <div id="sol-import-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;">0%</div>
+          </div>
+          <div class="border rounded p-3 bg-light font-monospace text-muted" id="sol-import-log-output" style="max-height: 120px; overflow-y: auto; font-size: 0.85rem;">
+            <!-- Process logs -->
+          </div>
+        </div>
+
+        <!-- Interactive Layout Verification Panel -->
+        <div id="sol-layout-verification-panel" class="d-none">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">เลือกหน้าที่ต้องการประมวลผล / ตรวจสอบ</label>
+              <select class="form-select" id="sol-verify-page-select">
+                <!-- Loaded PDF pages options -->
+              </select>
+            </div>
+            <div class="col-md-6 d-flex align-items-end justify-content-end">
+              <button class="btn btn-success fw-bold" id="sol-confirm-save-all-btn">
+                <i class="fa-solid fa-square-check me-2"></i> ยืนยันและนำเข้าเฉลยละเอียดที่เลือกในหน้านี้
+              </button>
+            </div>
+          </div>
+
+          <div class="row">
+            <!-- Visual PDF page overlay canvas -->
+            <div class="col-lg-7 text-center">
+              <div class="fw-bold text-start mb-2 d-flex justify-content-between align-items-center">
+                <span>ตรวจสอบตำแหน่งเฉลย (คลิกลากบนรูปภาพเพื่อวาดกรอบใหม่):</span>
+                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 fw-bold" id="sol-add-manual-btn" style="font-size: 0.75rem;">
+                  <i class="fa-solid fa-plus-circle me-1"></i> เพิ่มเฉลยละเอียดใหม่
+                </button>
+              </div>
+              <div id="sol-pdf-canvas-container" style="max-height: 650px; overflow: auto; border: 2px dashed #cbd5e1; border-radius: 8px; background: #475569; position: relative;">
+                <div class="canvas-wrapper" id="sol-canvas-wrapper">
+                  <canvas id="sol-pdf-canvas"></canvas>
+                  <div id="sol-temp-draw-box" style="position: absolute; border: 2px dashed #198754; background-color: rgba(25, 135, 84, 0.15); pointer-events: none; display: none; z-index: 1000;"></div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Metadata extraction editor -->
+            <div class="col-lg-5">
+              <!-- Visual checklist badges -->
+              <div class="mb-3" id="sol-badges-container">
+                <div class="fw-bold mb-1 text-secondary" style="font-size: 0.9rem;">รายการเฉลยในหน้านี้ (คลิกเพื่อเลือก):</div>
+                <div class="d-flex flex-wrap gap-1 p-2 border rounded bg-white" id="sol-badges-list" style="min-height: 45px;">
+                  <!-- Badges filled dynamically -->
+                </div>
+              </div>
+
+              <div class="fw-bold mb-2">ข้อมูลเฉลยละเอียด (แก้ไขค่าแล้วจะบันทึกอัตโนมัติ):</div>
+              <div class="card bg-light border p-3" id="sol-detected-details" style="min-height: 400px; max-height: 600px; overflow-y: auto;">
+                <div class="text-center text-muted py-5" id="sol-details-placeholder">
+                  <i class="fa-solid fa-arrow-left fa-2x mb-2"></i>
+                  <p>คลิกเลือกตำแหน่งกรอบเฉลยบนรูปภาพ หรือคลิกปุ่มรายการด้านบน เพื่อแสดงรายละเอียด</p>
+                </div>
+                
+                <!-- Detailed Form will be populated dynamically -->
+                <div id="sol-details-form-container" class="d-none">
+                  <form id="sol-edit-form">
+                    <input type="hidden" id="sol-edit-index">
+                    
+                    <!-- Cropped solution preview -->
+                    <div class="mb-3 text-center bg-white border p-2 rounded">
+                      <div class="text-start fw-bold mb-1 text-muted" style="font-size: 0.85rem;">ภาพที่ตัดกรอบเฉลย:</div>
+                      <img id="sol-edit-preview" class="img-fluid rounded border" style="max-height: 140px; object-fit: contain;" alt="Solution Preview" src="">
+                    </div>
+                    
+                    <!-- Verified toggle -->
+                    <div class="form-check form-switch mb-3 bg-white p-2 border rounded border-success d-flex align-items-center justify-content-between px-3">
+                      <label class="form-check-label fw-bold text-success mb-0" for="sol-edit-verified" style="cursor: pointer;">
+                        <i class="fa-solid fa-circle-check me-1"></i> ตรวจสอบและยืนยันข้อมูลเฉลยแล้ว
+                      </label>
+                      <input class="form-check-input ms-2" type="checkbox" id="sol-edit-verified" style="cursor: pointer;">
+                    </div>
+
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-success">สำหรับข้อสอบข้อที่ (Question Number)</label>
+                      <input type="number" class="form-control" id="sol-edit-number" required>
+                    </div>
+                    
+                    <div class="mb-2">
+                      <label class="form-label fw-bold">ข้อความเฉลยละเอียด / วิธีทำ (OCR)</label>
+                      <textarea class="form-control" id="sol-edit-ocr" rows="8" required></textarea>
+                    </div>
+
+                    <div class="row g-2 mt-3">
+                      <div class="col-12">
+                        <button type="button" class="btn btn-danger btn-sm w-100" id="sol-delete-btn">
+                          <i class="fa-solid fa-trash-can me-1"></i> ลบรายการนี้ออกจากหน้านี้
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State Management for Solution Import view
+  let solPdfDoc = null;
+  let solPdfArrayBuffer = null;
+  let solPdfName = '';
+  let solPagesData = {}; // Store { pageNumber: { fileId: x, url: y, imageSrc: z, width: w, height: h, questions: [...] } }
+  let solCurrentPageNumber = 1;
+  let solSelectedIdx = null;
+
+  // DOM Elements
+  const solFileInput = document.getElementById('sol-pdf-file-input');
+  const solStartBtn = document.getElementById('sol-start-process-btn');
+  const solPlaceholder = document.getElementById('sol-placeholder');
+  const solLogsDiv = document.getElementById('sol-processing-logs');
+  const solLogOutput = document.getElementById('sol-import-log-output');
+  const solProgressBar = document.getElementById('sol-import-progress-bar');
+  const solVerificationPanel = document.getElementById('sol-layout-verification-panel');
+  const solPageSelect = document.getElementById('sol-verify-page-select');
+  const solCanvas = document.getElementById('sol-pdf-canvas');
+  const solCtx = solCanvas.getContext('2d');
+  const solCanvasWrapper = document.getElementById('sol-canvas-wrapper');
+  
+  // Edit Form Inputs
+  const solDetailsPlaceholder = document.getElementById('sol-details-placeholder');
+  const solDetailsForm = document.getElementById('sol-details-form-container');
+  const solEditIndex = document.getElementById('sol-edit-index');
+  const solEditNum = document.getElementById('sol-edit-number');
+  const solEditOcr = document.getElementById('sol-edit-ocr');
+  const solEditVerified = document.getElementById('sol-edit-verified');
+  const solEditPreview = document.getElementById('sol-edit-preview');
+  
+  const solConfirmSaveAllBtn = document.getElementById('sol-confirm-save-all-btn');
+
+  // Triggered when detailed solution tab is opened
+  function initSolView() {
+    console.log("Solution View Tab Initialized");
+  }
+
+  // Handle PDF file selection
+  solFileInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) {
+      solStartBtn.disabled = true;
+      return;
+    }
+    
+    solPdfName = file.name;
+    const reader = new FileReader();
+    reader.onload = function() {
+      solPdfArrayBuffer = this.result;
+      pdfjsLib.getDocument({data: solPdfArrayBuffer}).promise.then(function(doc) {
+        solPdfDoc = doc;
+        solStartBtn.disabled = false;
+        notify('สำเร็จ', `อ่านไฟล์เฉลยสำเร็จ: ${solPdfName} (${doc.numPages} หน้า)`, 'success');
+      }).catch(err => {
+        notify('ข้อผิดพลาด', 'ไม่สามารถอ่านไฟล์ PDF เฉลยนี้ได้: ' + err.message, 'error');
+        solStartBtn.disabled = true;
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  // Log helper
+  function addSolLog(msg) {
+    const time = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
+    solLogOutput.innerHTML += `<div>[${time}] ${msg}</div>`;
+    solLogOutput.scrollTop = solLogOutput.scrollHeight;
+  }
+
+  // Progress helper
+  function setSolProgress(percent, label) {
+    solProgressBar.style.width = percent + '%';
+    solProgressBar.innerHTML = Math.round(percent) + '%';
+    if (label) addSolLog(label);
+  }
+
+  // Process PDF
+  solStartBtn.addEventListener('click', async function() {
+    if (!solPdfDoc || !solPdfArrayBuffer) return;
+
+    solPlaceholder.classList.add('d-none');
+    solLogsDiv.classList.remove('d-none');
+    solVerificationPanel.classList.add('d-none');
+    solStartBtn.disabled = true;
+    solFileInput.disabled = true;
+    
+    solLogOutput.innerHTML = '';
+    setSolProgress(0, 'เริ่มวิเคราะห์เฉลยละเอียด...');
+    
+    solPagesData = {};
+    solPageSelect.innerHTML = '';
+
+    try {
+      const totalPages = solPdfDoc.numPages;
+      
+      for (let pNum = 1; pNum <= totalPages; pNum++) {
+        setSolProgress((pNum - 1) / totalPages * 50, `แปลงไฟล์เฉลยหน้า ${pNum}/${totalPages}...`);
+        
+        const page = await solPdfDoc.getPage(pNum);
+        const viewport = page.getViewport({ scale: 2.0 });
+        
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = viewport.width;
+        tempCanvas.height = viewport.height;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        await page.render({
+          canvasContext: tempCtx,
+          viewport: viewport
+        }).promise;
+        
+        const base64Data = tempCanvas.toDataURL('image/png');
+        
+        setSolProgress((pNum - 0.5) / totalPages * 50, `อัปโหลดหน้าเฉลย ${pNum} ไปยัง Google Drive...`);
+        
+        const uploadRes = await runBackend('uploadPageImage', [solPdfName, pNum, base64Data]);
+        if (!uploadRes.success) {
+          throw new Error(`อัปโหลดรูปภาพเฉลยหน้า ${pNum} ล้มเหลว: ${uploadRes.error}`);
+        }
+        
+        setSolProgress(pNum / totalPages * 50, `วิเคราะห์เฉลยหน้า ${pNum} ด้วย Gemini AI...`);
+        
+        const detectRes = await runBackend('detectSolutionLayout', [uploadRes.fileId, solPdfName, pNum]);
+        if (!detectRes.success) {
+          throw new Error(`วิเคราะห์เฉลยหน้า ${pNum} ล้มเหลว: ${detectRes.error}`);
+        }
+        
+        solPagesData[pNum] = {
+          fileId: uploadRes.fileId,
+          url: uploadRes.url,
+          imageSrc: base64Data,
+          width: viewport.width,
+          height: viewport.height,
+          questions: detectRes.layout || []
+        };
+        
+        addSolLog(`เฉลยหน้าที่ ${pNum} ตรวจพบหัวข้อเฉลยละเอียดทั้งหมด ${solPagesData[pNum].questions.length} ข้อ`);
+        
+        const opt = document.createElement('option');
+        opt.value = pNum;
+        opt.innerHTML = `หน้า ${pNum} (เฉลย ${solPagesData[pNum].questions.length} ข้อ)`;
+        solPageSelect.appendChild(opt);
+      }
+      
+      setSolProgress(100, 'ประมวลผล PDF เฉลยละเอียดทั้งหมดเรียบร้อยแล้ว!');
+      solVerificationPanel.classList.remove('d-none');
+      loadSolVerificationPage(1);
+      
+    } catch (err) {
+      console.error(err);
+      notify('เกิดข้อผิดพลาด', err.message, 'error');
+      addSolLog(`ข้อผิดพลาดร้ายแรง: ${err.message}`);
+    } finally {
+      solStartBtn.disabled = false;
+      solFileInput.disabled = false;
+    }
+  });
+
+  // Load Solution Verification Page
+  function loadSolVerificationPage(pNum) {
+    solCurrentPageNumber = parseInt(pNum);
+    const pData = solPagesData[solCurrentPageNumber];
+    if (!pData) return;
+    
+    document.getElementById('sol-processing-page-badge').classList.remove('d-none');
+    document.getElementById('sol-processing-page-badge').innerText = `หน้า ${solCurrentPageNumber} / ${solPdfDoc.numPages}`;
+    
+    solSelectedIdx = null;
+    solDetailsForm.classList.add('d-none');
+    solDetailsPlaceholder.classList.remove('d-none');
+
+    renderSolChecklistBadges();
+
+    const img = new Image();
+    img.onload = function() {
+      solCanvas.width = img.width;
+      solCanvas.height = img.height;
+      solCtx.drawImage(img, 0, 0);
+      
+      const overlays = solCanvasWrapper.querySelectorAll('.bbox-overlay');
+      overlays.forEach(o => o.remove());
+      
+      pData.questions.forEach((q, idx) => {
+        const box = q.boundingBox;
+        if (!box) return;
+        
+        const overlay = document.createElement('div');
+        overlay.className = 'bbox-overlay';
+        if (q.verified) {
+          overlay.classList.add('verified');
+        }
+        overlay.dataset.index = idx;
+        
+        const left = (box.xmin / 1000) * img.width;
+        const top = (box.ymin / 1000) * img.height;
+        const w = ((box.xmax - box.xmin) / 1000) * img.width;
+        const h = ((box.ymax - box.ymin) / 1000) * img.height;
+        
+        overlay.style.left = left + 'px';
+        overlay.style.top = top + 'px';
+        overlay.style.width = w + 'px';
+        overlay.style.height = h + 'px';
+        
+        overlay.title = `เฉลยข้อที่ ${q.questionNumber}`;
+        overlay.innerHTML = `<span class="badge ${q.verified ? 'bg-success' : 'bg-primary'} m-1">${q.questionNumber}</span>`;
+        
+        overlay.addEventListener('click', function(e) {
+          e.stopPropagation();
+          selectSolItem(idx);
+        });
+        
+        solCanvasWrapper.appendChild(overlay);
+      });
+    };
+    img.src = pData.imageSrc;
+  }
+
+  function renderSolChecklistBadges() {
+    const listContainer = document.getElementById('sol-badges-list');
+    listContainer.innerHTML = '';
+    const pData = solPagesData[solCurrentPageNumber];
+    if (!pData || !pData.questions || pData.questions.length === 0) {
+      listContainer.innerHTML = '<span class="text-muted" style="font-size: 0.85rem;">ไม่มีเฉลยในหน้านี้</span>';
+      return;
+    }
+
+    pData.questions.forEach((q, idx) => {
+      const badge = document.createElement('button');
+      badge.type = 'button';
+      
+      let btnClass = 'btn btn-sm btn-outline-secondary';
+      if (q.verified) {
+        btnClass = 'btn btn-sm btn-success';
+      }
+      if (solSelectedIdx === idx) {
+        btnClass = q.verified ? 'btn btn-sm btn-success border-3 border-dark fw-bold' : 'btn btn-sm btn-primary fw-bold';
+      }
+      
+      badge.className = `${btnClass} me-1 mb-1`;
+      badge.innerHTML = `<i class="fa-solid ${q.verified ? 'fa-check-circle' : 'fa-circle-question'} me-1"></i> เฉลยข้อ ${q.questionNumber}`;
+      badge.addEventListener('click', () => {
+        selectSolItem(idx);
+      });
+      listContainer.appendChild(badge);
+    });
+  }
+
+  function selectSolItem(idx) {
+    solSelectedIdx = idx;
+    
+    solCanvasWrapper.querySelectorAll('.bbox-overlay').forEach(o => {
+      if (parseInt(o.dataset.index) === idx) {
+        o.classList.add('active');
+      } else {
+        o.classList.remove('active');
+      }
+    });
+
+    renderSolChecklistBadges();
+    showSolDetails(idx);
+  }
+
+  solPageSelect.addEventListener('change', function() {
+    loadSolVerificationPage(this.value);
+  });
+
+  async function showSolDetails(idx) {
+    const pData = solPagesData[solCurrentPageNumber];
+    const q = pData.questions[idx];
+    if (!q) return;
+    
+    solDetailsPlaceholder.classList.add('d-none');
+    solDetailsForm.classList.remove('d-none');
+    
+    solEditIndex.value = idx;
+    solEditNum.value = q.questionNumber || '';
+    solEditOcr.value = q.ocrText || '';
+    solEditVerified.checked = !!q.verified;
+
+    // Load Crop Preview
+    if (q.boundingBox) {
+      solEditPreview.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><text x="10" y="25" fill="grey">Loading...</text></svg>';
+      const cropBase64 = await cropImage(pData.imageSrc, q.boundingBox, pData.width, pData.height);
+      solEditPreview.src = cropBase64;
+    } else {
+      solEditPreview.src = '';
+    }
+  }
+
+  // Auto-save form fields
+  function saveCurrentSolFormToState() {
+    if (solSelectedIdx === null) return;
+    const pData = solPagesData[solCurrentPageNumber];
+    const q = pData.questions[solSelectedIdx];
+    if (!q) return;
+
+    q.questionNumber = parseInt(solEditNum.value) || 0;
+    q.ocrText = solEditOcr.value;
+    q.verified = solEditVerified.checked;
+
+    const overlays = solCanvasWrapper.querySelectorAll('.bbox-overlay');
+    overlays.forEach(o => {
+      if (parseInt(o.dataset.index) === solSelectedIdx) {
+        o.innerHTML = `<span class="badge ${q.verified ? 'bg-success' : 'bg-primary'} m-1">${q.questionNumber}</span>`;
+        if (q.verified) {
+          o.classList.add('verified');
+        } else {
+          o.classList.remove('verified');
+        }
+      }
+    });
+
+    renderSolChecklistBadges();
+  }
+
+  [solEditNum, solEditOcr].forEach(field => {
+    field.addEventListener('input', saveCurrentSolFormToState);
+    field.addEventListener('change', saveCurrentSolFormToState);
+  });
+  solEditVerified.addEventListener('change', saveCurrentSolFormToState);
+
+  // Manual Add
+  document.getElementById('sol-add-manual-btn').addEventListener('click', function() {
+    const pData = solPagesData[solCurrentPageNumber];
+    if (!pData) return;
+
+    let nextNum = 1;
+    if (pData.questions.length > 0) {
+      const numbers = pData.questions.map(q => q.questionNumber || 0);
+      nextNum = Math.max(...numbers) + 1;
+    }
+
+    const newQ = {
+      questionNumber: nextNum,
+      ocrText: 'พิมพ์คำอธิบายคำตอบแบบละเอียดที่นี่...',
+      verified: false,
+      boundingBox: {
+        ymin: 400,
+        xmin: 350,
+        ymax: 600,
+        xmax: 650
+      }
+    };
+
+    pData.questions.push(newQ);
+    const newIdx = pData.questions.length - 1;
+
+    loadSolVerificationPage(solCurrentPageNumber);
+    selectSolItem(newIdx);
+    notify('สำเร็จ', `เพิ่มช่องเฉลยข้อที่ ${nextNum} ใหม่แล้ว กรุณาลากปรับตำแหน่งกรอบบนรูปภาพ`, 'info');
+  });
+
+  // Delete
+  document.getElementById('sol-delete-btn').addEventListener('click', async function() {
+    if (solSelectedIdx === null) return;
+    const pData = solPagesData[solCurrentPageNumber];
+    if (!pData) return;
+
+    const confirmDel = await Swal.fire({
+      title: 'ต้องการลบข้อนี้หรือไม่?',
+      text: `ลบรายการเฉลยข้อที่ ${solEditNum.value} ออกชั่วคราว`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ลบออก',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d33'
+    });
+
+    if (!confirmDel.isConfirmed) return;
+
+    pData.questions.splice(solSelectedIdx, 1);
+    loadSolVerificationPage(solCurrentPageNumber);
+    notify('ลบสำเร็จ', 'ลบรายการออกชั่วคราวแล้ว', 'success');
+  });
+
+  // Drag-to-draw
+  let solIsDrawing = false;
+  let solStartX = 0;
+  let solStartY = 0;
+  
+  solCanvasWrapper.addEventListener('mousedown', function(e) {
+    if (solSelectedIdx === null) return;
+    if (e.target.className === 'bbox-overlay' || e.target.closest('.bbox-overlay')) return;
+    
+    solIsDrawing = true;
+    const rect = solCanvasWrapper.getBoundingClientRect();
+    solStartX = e.clientX - rect.left;
+    solStartY = e.clientY - rect.top;
+    
+    const tempBox = document.getElementById('sol-temp-draw-box');
+    tempBox.style.left = solStartX + 'px';
+    tempBox.style.top = solStartY + 'px';
+    tempBox.style.width = '0px';
+    tempBox.style.height = '0px';
+    tempBox.style.display = 'block';
+    
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!solIsDrawing) return;
+    const rect = solCanvasWrapper.getBoundingClientRect();
+    const currentX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const currentY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    
+    const left = Math.min(solStartX, currentX);
+    const top = Math.min(solStartY, currentY);
+    const w = Math.abs(solStartX - currentX);
+    const h = Math.abs(solStartY - currentY);
+    
+    const tempBox = document.getElementById('sol-temp-draw-box');
+    tempBox.style.left = left + 'px';
+    tempBox.style.top = top + 'px';
+    tempBox.style.width = w + 'px';
+    tempBox.style.height = h + 'px';
+  });
+
+  document.addEventListener('mouseup', function(e) {
+    if (!solIsDrawing) return;
+    solIsDrawing = false;
+    
+    const tempBox = document.getElementById('sol-temp-draw-box');
+    tempBox.style.display = 'none';
+    
+    const rect = solCanvasWrapper.getBoundingClientRect();
+    const left = parseFloat(tempBox.style.left);
+    const top = parseFloat(tempBox.style.top);
+    const w = parseFloat(tempBox.style.width);
+    const h = parseFloat(tempBox.style.height);
+    
+    if (w > 15 && h > 15) {
+      const pData = solPagesData[solCurrentPageNumber];
+      const q = pData.questions[solSelectedIdx];
+      
+      q.boundingBox = {
+        ymin: Math.round((top / rect.height) * 1000),
+        xmin: Math.round((left / rect.width) * 1000),
+        ymax: Math.round(((top + h) / rect.height) * 1000),
+        xmax: Math.round(((left + w) / rect.width) * 1000)
+      };
+      
+      loadSolVerificationPage(solCurrentPageNumber);
+      selectSolItem(solSelectedIdx);
+    }
+  });
+
+  // Save to Sheet database
+  solConfirmSaveAllBtn.addEventListener('click', async function() {
+    const pData = solPagesData[solCurrentPageNumber];
+    if (!pData || pData.questions.length === 0) {
+      notify('คำเตือน', 'ไม่มีข้อมูลเฉลยละเอียดสำหรับการประมวลผล', 'warning');
+      return;
+    }
+
+    const total = pData.questions.length;
+    const verified = pData.questions.filter(q => q.verified).length;
+    const unverified = total - verified;
+
+    let importTargets = [];
+
+    if (unverified > 0) {
+      const { value: importMode } = await Swal.fire({
+        title: 'ยืนยันการนำเข้าเฉลยละเอียด',
+        html: `
+          <div class="text-start">
+            <p>พบข้อมูลเฉลยละเอียดในหน้านี้ทั้งหมด <strong>${total} ข้อ</strong>:</p>
+            <ul>
+              <li class="text-success">ตรวจสอบและยืนยันแล้ว: <strong>${verified} ข้อ</strong></li>
+              <li class="text-danger">ยังไม่ผ่านการตรวจสอบ: <strong>${unverified} ข้อ</strong></li>
+            </ul>
+            <p class="mb-2">กรุณาเลือกรูปแบบที่ต้องการนำเข้า:</p>
+          </div>
+        `,
+        input: 'select',
+        inputOptions: {
+          'verified': `นำเข้าเฉพาะข้อที่ตรวจสอบแล้วเท่านั้น (${verified} ข้อ)`,
+          'all': `นำเข้าทั้งหมดรวมถึงข้อที่ยังไม่ได้ตรวจสอบ (${total} ข้อ)`
+        },
+        inputValue: 'verified',
+        showCancelButton: true,
+        confirmButtonText: 'ดำเนินการต่อ',
+        cancelButtonText: 'ยกเลิกเพื่อตรวจสอบก่อน',
+        confirmButtonColor: '#198754'
+      });
+
+      if (!importMode) return;
+
+      if (importMode === 'verified') {
+        importTargets = pData.questions.filter(q => q.verified);
+      } else {
+        importTargets = pData.questions;
+      }
+    } else {
+      const confirmRes = await Swal.fire({
+        title: 'ต้องการนำเข้าข้อมูลหรือไม่?',
+        text: `นำเข้าเฉลยละเอียดที่ตรวจสอบแล้วทั้งหมด ${total} ข้อ เข้าสู่ระบบ`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันนำเข้า',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#198754'
+      });
+
+      if (!confirmRes.isConfirmed) return;
+      importTargets = pData.questions;
+    }
+
+    if (importTargets.length === 0) {
+      notify('คำเตือน', 'ไม่มีข้อมูลเฉลยที่ตรงตามเงื่อนไขที่เลือก', 'warning');
+      return;
+    }
+
+    showLoader(`กำลังดำเนินการบันทึกและจับคู่เฉลยละเอียดเข้าสู่ระบบ...`);
+
+    try {
+      const grade = document.getElementById('sol-import-grade').value;
+      const subject = document.getElementById('sol-import-subject').value;
+      const year = document.getElementById('sol-import-year').value;
+      
+      for (let i = 0; i < importTargets.length; i++) {
+        const q = importTargets[i];
+        
+        showLoader(`กำลังนำเข้าเฉลยข้อที่ ${q.questionNumber} (${i + 1}/${importTargets.length})...`);
+        
+        // 1. Crop image in client browser
+        const cropBase64 = await cropImage(pData.imageSrc, q.boundingBox, pData.width, pData.height);
+        
+        // 2. Prepare metadata
+        const solutionData = {
+          grade: grade,
+          subject: subject,
+          year: year,
+          questionNumber: q.questionNumber,
+          ocrText: q.ocrText
+        };
+        
+        // 3. Save to Google Drive & update Sheets DB
+        const saveRes = await runBackend('saveDetailedSolution', [solPdfName, solCurrentPageNumber, solutionData, cropBase64]);
+        if (!saveRes.success) {
+          throw new Error(`บันทึกเฉลยข้อที่ ${q.questionNumber} ล้มเหลว: ${saveRes.error}`);
+        }
+      }
+      
+      hideLoader();
+      notify('เรียบร้อย', `นำเข้าเฉลยละเอียดสำเร็จทั้งหมด ${importTargets.length} ข้อ!`, 'success');
+      addSolLog(`[นำเข้าเรียบร้อย] หน้า ${solCurrentPageNumber} นำเข้าเฉลยสำเร็จ ${importTargets.length} ข้อ`);
+      
+      loadSolVerificationPage(solCurrentPageNumber);
+      
+    } catch (e) {
+      hideLoader();
+      notify('ข้อผิดพลาด', 'นำเข้าข้อมูลล้มเหลว: ' + e.message, 'error');
+    }
+  });
+</script>

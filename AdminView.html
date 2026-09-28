@@ -1,0 +1,3073 @@
+<!-- AdminView.html -->
+<!-- Tab Navigation -->
+<ul class="nav nav-pills mb-4 justify-content-center" id="admin-tabs" role="tablist" style="background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(10px); padding: 8px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 4px 15px rgba(0,0,0,0.05); width: fit-content; margin: 0 auto 1.5rem auto;">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active fw-bold px-4 py-2" id="import-tab" data-bs-toggle="pill" data-bs-target="#import-content" type="button" role="tab" style="border-radius: 8px; transition: all 0.3s ease;">
+      <i class="fa-solid fa-cloud-arrow-up me-2"></i>นำเข้าข้อสอบใหม่จาก PDF
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-bold px-4 py-2" id="manage-tab" data-bs-toggle="pill" data-bs-target="#manage-content" type="button" role="tab" onclick="initManageQuestionsTab()" style="border-radius: 8px; transition: all 0.3s ease;">
+      <i class="fa-solid fa-database me-2"></i>จัดการข้อสอบในคลัง
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-bold px-4 py-2" id="analytics-tab" data-bs-toggle="pill" data-bs-target="#analytics-content" type="button" role="tab" onclick="initAnalyticsTab()" style="border-radius: 8px; transition: all 0.3s ease;">
+      <i class="fa-solid fa-chart-bar me-2"></i>สถิติการใช้งาน
+    </button>
+  </li>
+</ul>
+
+<!-- Tab Content -->
+<div class="tab-content" id="admin-tab-content">
+  <!-- Tab 1: PDF Import -->
+  <div class="tab-pane fade show active" id="import-content" role="tabpanel">
+    <div class="row">
+      <!-- Upload and Setup Card -->
+      <div class="col-md-4 mb-4">
+        <div class="card glass-card">
+          <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="fw-bold"><i class="fa-solid fa-file-pdf text-danger me-2"></i> ตั้งค่าไฟล์ O-NET</h5>
+          </div>
+          <div class="card-body px-4 pb-4">
+            <form id="upload-form">
+              <div class="mb-3">
+                <label class="form-label fw-bold">ระดับชั้น (Grade)</label>
+                <select class="form-select" id="import-grade" required>
+                  <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+                  <option value="ม.3" selected>มัธยมศึกษาปีที่ 3 (ม.3)</option>
+                  <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+                </select>
+              </div>
+              
+              <div class="mb-3">
+                <label class="form-label fw-bold">วิชา (Subject)</label>
+                <select class="form-select" id="import-subject" required>
+                  <option value="คณิตศาสตร์" selected>คณิตศาสตร์</option>
+                  <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+                  <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+                  <option value="ภาษาไทย">ภาษาไทย</option>
+                </select>
+              </div>
+              
+              <div class="mb-3">
+                <label class="form-label fw-bold">ปีการศึกษา (Year)</label>
+                <input type="number" class="form-select" id="import-year" value="2568" min="2540" max="2600" required>
+              </div>
+              
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label fw-bold small">เริ่มจากหน้า (Start Page)</label>
+                  <input type="number" class="form-control" id="import-start-page" value="1" min="1" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-bold small">ถึงหน้า (End Page)</label>
+                  <input type="number" class="form-control" id="import-end-page" placeholder="ทั้งหมด">
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label fw-bold">เลือกไฟล์ PDF ข้อสอบต้นฉบับ</label>
+                <input class="form-control" type="file" id="pdf-file-input" accept="application/pdf" required>
+                <div class="form-text text-muted">ห้ามเตรียมไฟล์ ห้ามลบข้อความใดๆ อัปโหลด PDF ต้นฉบับได้ทันที</div>
+              </div>
+              
+              <button type="button" class="btn btn-primary w-100 py-2.5 fw-bold mb-2" id="start-process-btn" disabled>
+                <i class="fa-solid fa-play me-2"></i> เริ่มอัปโหลดและวิเคราะห์ข้อสอบ
+              </button>
+              <button type="button" class="btn btn-warning w-100 py-2.5 fw-bold" id="start-answer-key-btn" disabled>
+                <i class="fa-solid fa-list-check me-2"></i> วิเคราะห์เฉลยเบื้องต้นจากหน้ากระดาษคำตอบ
+              </button>
+              
+              <hr class="my-3">
+              <button type="button" class="btn btn-outline-secondary w-100 py-2 fw-bold" onclick="openAIHistoryModal()">
+                <i class="fa-solid fa-clock-rotate-left me-2"></i> ประวัติการประมวลผล AI ล่าสุด
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Gemini API Key Settings Card -->
+        <div class="card glass-card mt-4">
+          <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="fw-bold"><i class="fa-solid fa-key text-warning me-2"></i> ตั้งค่า Gemini API Key</h5>
+          </div>
+          <div class="card-body px-4 pb-4">
+            <div class="mb-3">
+              <label class="form-label fw-bold">API Key ปัจจุบัน (หนึ่งคีย์ต่อหนึ่งบรรทัด)</label>
+              <div class="input-group">
+                <textarea class="form-control" id="settings-api-key" rows="4" placeholder="กำลังโหลด..." style="-webkit-text-security: disc;"></textarea>
+                <button class="btn btn-outline-secondary d-flex align-items-center" type="button" id="toggle-api-key-visibility">
+                  <i class="fa-solid fa-eye" id="toggle-api-key-icon"></i>
+                </button>
+              </div>
+              <div class="form-text mt-2 text-muted">สร้าง API Key ได้จากกูเกิล AI Studio. ใส่หลายคีย์จะถูกเวียนใช้อัตโนมัติเมื่อคีย์ใดคีย์หนึ่งเกินโควตา</div>
+              <div class="form-text mt-2" id="api-key-status-text">กำลังโหลดสถานะ...</div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <button type="button" class="btn btn-success w-100 fw-bold" id="save-api-key-btn">
+                  <i class="fa-solid fa-floppy-disk me-1"></i> บันทึก Key
+                </button>
+              </div>
+              <div class="col-6">
+                <button type="button" class="btn btn-outline-danger w-100 fw-bold" id="reset-api-key-btn">
+                  <i class="fa-solid fa-arrows-rotate me-1"></i> รีเซ็ตเริ่มต้น
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Processing Status and Bounding Box View -->
+      <div class="col-md-8 mb-4">
+        <div class="card glass-card h-100">
+          <div class="card-header bg-transparent border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold"><i class="fa-solid fa-microchip text-primary me-2"></i> หน้าจอแสดงผลการประมวลผลและการจัดกรอบข้อสอบ</h5>
+            <span class="badge bg-primary d-none" id="processing-page-badge">หน้า 1 / 1</span>
+          </div>
+          
+          <div class="card-body px-4 pb-4">
+            <!-- Dashboard Initial State -->
+            <div id="admin-placeholder" class="text-center py-5 text-secondary">
+              <i class="fa-solid fa-folder-open fa-4x mb-3 text-muted"></i>
+              <p class="lead">กรุณาเลือกไฟล์ PDF และกดปุ่มเริ่มทำงานเพื่อวิเคราะห์ข้อสอบ</p>
+            </div>
+
+            <!-- Processing Queue & Logs -->
+            <div id="processing-logs" class="d-none mb-4">
+              <h6 class="fw-bold">สถานะความคืบหน้า:</h6>
+              <div class="progress mb-3" style="height: 20px;">
+                <div id="import-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;">0%</div>
+              </div>
+              <div class="border rounded p-3 bg-light font-monospace text-muted" id="import-log-output" style="max-height: 120px; overflow-y: auto; font-size: 0.85rem;">
+                <!-- Process logs -->
+              </div>
+            </div>
+
+            <!-- Interactive Layout Verification Panel -->
+            <div id="layout-verification-panel" class="d-none">
+              <div class="row mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-bold">เลือกหน้าที่ต้องการประมวลผล / ตรวจสอบ</label>
+                  <select class="form-select" id="verify-page-select">
+                    <!-- Loaded PDF pages options -->
+                  </select>
+                </div>
+                <div class="col-md-6 d-flex align-items-end justify-content-end">
+                  <button class="btn btn-success fw-bold" id="confirm-save-all-btn">
+                    <i class="fa-solid fa-square-check me-2"></i> ยืนยันและนำเข้าข้อสอบที่เลือกในหน้านี้
+                  </button>
+                </div>
+              </div>
+
+              <div class="row">
+                <!-- Visual PDF page overlay canvas -->
+                <div class="col-lg-7 text-center">
+                  <div class="fw-bold text-start mb-2 d-flex justify-content-between align-items-center">
+                    <span>ตรวจสอบตำแหน่งข้อสอบ (คลิกลากบนรูปภาพเพื่อวาดกรอบใหม่):</span>
+                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 fw-bold" id="add-manual-q-btn" style="font-size: 0.75rem;">
+                      <i class="fa-solid fa-plus-circle me-1"></i> เพิ่มข้อสอบใหม่
+                    </button>
+                  </div>
+                  <div id="pdf-canvas-container">
+                    <div class="canvas-wrapper" id="canvas-wrapper">
+                      <canvas id="pdf-canvas"></canvas>
+                      <!-- Absolute overlays will be injected here dynamically -->
+                      <div id="temp-draw-box" style="position: absolute; border: 2px dashed #6f42c1; background-color: rgba(111, 66, 193, 0.15); pointer-events: none; display: none; z-index: 1000;"></div>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- Metadata extraction editor -->
+                <div class="col-lg-5">
+                  <!-- Visual checklist badges -->
+                  <div class="mb-3" id="question-badges-container">
+                    <div class="fw-bold mb-1 text-secondary" style="font-size: 0.9rem;">รายการข้อสอบในหน้านี้ (คลิกเพื่อเลือก):</div>
+                    <div class="d-flex flex-wrap gap-1 p-2 border rounded bg-white" id="question-badges-list" style="min-height: 45px;">
+                      <!-- Badges filled dynamically -->
+                    </div>
+                  </div>
+
+                  <div class="fw-bold mb-2">ข้อมูลข้อสอบที่ตรวจพบ (แก้ไขค่าแล้วจะบันทึกอัตโนมัติ):</div>
+                  <div class="card bg-light border p-3" id="detected-question-details" style="min-height: 400px; max-height: 600px; overflow-y: auto;">
+                    <div class="text-center text-muted py-5" id="details-placeholder">
+                      <i class="fa-solid fa-arrow-left fa-2x mb-2"></i>
+                      <p>คลิกเลือกตำแหน่งกรอบข้อสอบบนรูปภาพ หรือคลิกปุ่มรายการด้านบน เพื่อแสดงรายละเอียด</p>
+                    </div>
+                    
+                    <!-- Detailed Form will be populated dynamically -->
+                    <div id="details-form-container" class="d-none">
+                      <form id="question-edit-form">
+                        <input type="hidden" id="edit-q-index">
+                        
+                        <!-- Cropped question preview -->
+                        <div class="mb-3 text-center bg-white border p-2 rounded">
+                          <div class="text-start fw-bold mb-1 text-muted" style="font-size: 0.85rem;">ภาพที่ตัดกรอบ:</div>
+                          <img id="edit-q-preview" class="img-fluid rounded border" style="max-height: 140px; object-fit: contain;" alt="Question Preview" src="">
+                        </div>
+                        
+                        <!-- Verified toggle -->
+                        <div class="form-check form-switch mb-3 bg-white p-2 border rounded border-success d-flex align-items-center justify-content-between px-3">
+                          <label class="form-check-label fw-bold text-success mb-0" for="edit-q-verified" style="cursor: pointer;">
+                            <i class="fa-solid fa-circle-check me-1"></i> ตรวจสอบและยืนยันข้อมูลแล้ว
+                          </label>
+                          <input class="form-check-input ms-2" type="checkbox" id="edit-q-verified" style="cursor: pointer;">
+                        </div>
+
+                        <div class="mb-2">
+                          <label class="form-label fw-bold text-primary">ข้อที่</label>
+                          <input type="text" class="form-control form-control-sm" id="edit-q-number" required>
+                        </div>
+                        <div class="mb-2">
+                          <label class="form-label fw-bold">ข้อความคำถาม (OCR)</label>
+                          <textarea class="form-control form-control-sm" id="edit-q-ocr" rows="4" required></textarea>
+                        </div>
+                        <div class="row">
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ตัวเลือก A / 1</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-choiceA" required>
+                          </div>
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ตัวเลือก B / 2</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-choiceB" required>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ตัวเลือก C / 3</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-choiceC" required>
+                          </div>
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ตัวเลือก D / 4</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-choiceD" required>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold text-success">คำตอบที่ถูกต้อง</label>
+                            <select class="form-select form-select-sm" id="edit-q-answer" required>
+                              <option value="A">ตัวเลือก A / 1</option>
+                              <option value="B">ตัวเลือก B / 2</option>
+                              <option value="C">ตัวเลือก C / 3</option>
+                              <option value="D">ตัวเลือก D / 4</option>
+                            </select>
+                          </div>
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ความยากง่าย</label>
+                            <select class="form-select form-select-sm" id="edit-q-difficulty">
+                              <option value="Easy">ง่าย (Easy)</option>
+                              <option value="Medium" selected>ปานกลาง (Medium)</option>
+                              <option value="Hard">ยาก (Hard)</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="mb-2">
+                          <label class="form-label fw-bold">หัวข้อบทเรียน (Topic)</label>
+                          <input type="text" class="form-control form-control-sm" id="edit-q-topic">
+                        </div>
+                        <div class="row">
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">มาตรฐานการเรียนรู้</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-standard" placeholder="เช่น ค 1.2">
+                          </div>
+                          <div class="col-6 mb-2">
+                            <label class="form-label fw-bold">ตัวชี้วัด</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-indicator" placeholder="เช่น ม.3/2">
+                          </div>
+                        </div>
+                        <div class="mb-3 border-top pt-2 mt-2">
+                          <label class="form-label fw-bold text-success"><i class="fa-solid fa-file-circle-check me-1"></i> เฉลยละเอียด (Detailed Solution)</label>
+                          <textarea class="form-control form-control-sm" id="edit-q-detailed-solution" rows="3" placeholder="ระบุวิธีคิด หรือ คำอธิบายเฉลยแบบละเอียด..."></textarea>
+                        </div>
+                        <div class="mb-3 border rounded p-2 bg-light text-center">
+                          <p class="form-label fw-bold mb-2 text-success"><i class="fa-solid fa-image me-1"></i> ภาพเฉลยละเอียด (Solution Image):</p>
+                          <img id="edit-sol-preview" src="https://placehold.co/400x200?text=No+Image" class="img-fluid border mb-2" style="max-height: 150px;">
+                          <input type="file" id="edit-sol-upload" class="d-none" accept="image/*" onchange="handleImportSolutionImageSelected(this)">
+                          <button type="button" class="btn btn-sm btn-outline-success mt-2 d-block mx-auto" onclick="document.getElementById('edit-sol-upload').click()">
+                            <i class="fa-solid fa-upload me-1"></i> อัปโหลดรูปเฉลยใหม่
+                          </button>
+                          <div class="mt-2 text-start">
+                            <label style="font-size: 0.75rem;" class="text-muted fw-bold">หรือระบุรหัสไฟล์ (Drive ID):</label>
+                            <input type="text" class="form-control form-control-sm" id="edit-q-solution-image" placeholder="รหัสไฟล์ภาพเฉลยจาก Google Drive...">
+                          </div>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label fw-bold">Bloom's Taxonomy</label>
+                          <select class="form-select form-select-sm" id="edit-q-bloom">
+                            <option value="Remembering">Remembering (ความจำ)</option>
+                            <option value="Understanding" selected>Understanding (ความเข้าใจ)</option>
+                            <option value="Applying">Applying (การประยุกต์ใช้)</option>
+                            <option value="Analyzing">Analyzing (การวิเคราะห์)</option>
+                            <option value="Evaluating">Evaluating (การประเมินค่า)</option>
+                            <option value="Creating">Creating (การคิดสร้างสรรค์)</option>
+                          </select>
+                        </div>
+                        <div class="row g-2 mt-2">
+                          <div class="col-12">
+                            <button type="button" class="btn btn-danger btn-sm w-100" id="delete-q-btn">
+                              <i class="fa-solid fa-trash-can me-1"></i> ลบข้อสอบข้อนี้ออกจากหน้านี้
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div> <!-- Closes import-content tab-pane -->
+  
+  <!-- Tab 2: Manage Question Bank -->
+  <div class="tab-pane fade" id="manage-content" role="tabpanel">
+    <div class="row">
+      <!-- Left Column: Search Filters & Questions list -->
+      <div class="col-md-4 mb-4">
+        <div class="card glass-card h-100">
+          <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="fw-bold"><i class="fa-solid fa-magnifying-glass text-primary me-2"></i> ค้นหาข้อสอบเพื่อแก้ไข</h5>
+          </div>
+          <div class="card-body px-4 pb-4 d-flex flex-column" style="max-height: 700px;">
+            <div class="mb-3">
+              <label class="form-label fw-bold">ระดับชั้น (Grade)</label>
+              <select class="form-select" id="manage-filter-grade">
+                <option value="">ทั้งหมด</option>
+                <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+                <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+                <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+              </select>
+            </div>
+            
+            <div class="mb-3">
+              <label class="form-label fw-bold">วิชา (Subject)</label>
+              <select class="form-select" id="manage-filter-subject">
+                <option value="">ทั้งหมด</option>
+                <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+                <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+                <option value="ภาษาไทย">ภาษาไทย</option>
+              </select>
+            </div>
+            
+            <div class="mb-3">
+              <label class="form-label fw-bold">ปีการศึกษา (Year)</label>
+              <input type="number" class="form-control" id="manage-filter-year" placeholder="ระบุปีการศึกษา เช่น 2568">
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-bold">ค้นหาคำสำคัญ (Keywords)</label>
+              <input type="text" class="form-control" id="manage-filter-query" placeholder="คำถาม, บทเรียน, หรือข้อความ...">
+            </div>
+            
+            <button type="button" class="btn btn-primary w-100 py-2 fw-bold mb-2" onclick="searchManageQuestions()">
+              <i class="fa-solid fa-search me-2"></i> ค้นหาข้อสอบ
+            </button>
+            <button type="button" class="btn btn-outline-danger w-100 py-2 fw-bold mb-2" id="delete-set-btn" onclick="deleteCurrentFilteredSet()" style="display: none;">
+              <i class="fa-solid fa-trash-can me-2"></i> ลบข้อสอบทั้งชุดที่ค้นพบ
+            </button>
+            <button type="button" class="btn btn-warning w-100 py-2 fw-bold mb-3 shadow-sm text-dark" onclick="openBatchRealignModal()" style="background: linear-gradient(135deg, #fef08a 0%, #facc15 100%); border: 1px solid #eab308;">
+              <i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i> ⚡ ปรับปรุงตัวชี้วัดตาม Blueprint 2569
+            </button>
+
+            <hr class="my-3">
+            
+            <div class="fw-bold mb-2 text-secondary d-flex justify-content-between" style="font-size: 0.9rem;">
+              <span>รายการข้อสอบในคลัง:</span>
+              <span id="manage-results-count-badge" class="badge bg-secondary">0 ข้อ</span>
+            </div>
+            
+            <div class="list-group flex-grow-1" id="manage-questions-list" style="overflow-y: auto; max-height: 350px;">
+              <div class="text-center py-5 text-secondary">
+                <i class="fa-solid fa-database fa-2x mb-2 text-muted"></i>
+                <p style="font-size: 0.85rem;">กรุณากรอกเงื่อนไขและกดปุ่มค้นหาข้อสอบ</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Editor Form -->
+      <div class="col-md-8 mb-4">
+        <div class="card glass-card h-100">
+          <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="fw-bold"><i class="fa-solid fa-pen-to-square text-success me-2"></i> แก้ไขรายละเอียดข้อสอบ</h5>
+          </div>
+          <div class="card-body px-4 pb-4">
+            <!-- Form Placeholder -->
+            <div id="manage-details-placeholder" class="text-center py-5 text-secondary">
+              <i class="fa-solid fa-arrow-left fa-4x mb-3 text-muted"></i>
+              <p class="lead">กรุณาเลือกข้อสอบจากรายการด้านซ้ายเพื่อแสดงและแก้ไขรายละเอียด</p>
+            </div>
+
+            <!-- Edit Form Container -->
+            <div id="manage-edit-form-container" class="d-none">
+              <form id="manage-question-edit-form" class="row">
+                <input type="hidden" id="db-edit-q-id">
+
+                <!-- Left sub-column: Preview image and basic settings -->
+                <div class="col-lg-5 mb-3">
+                  <div class="mb-3 text-center bg-white border p-3 rounded shadow-sm">
+                    <div class="text-start fw-bold mb-1 text-muted" style="font-size: 0.85rem;">ภาพข้อสอบต้นฉบับ:</div>
+                    <img id="db-edit-q-preview" class="img-fluid rounded border" style="max-height: 220px; object-fit: contain; width: 100%;" alt="Question Image" src="">
+                    <input type="file" id="db-edit-q-image-input" accept="image/*" class="d-none" onchange="handleNewQuestionImageSelected(this)">
+                    <button type="button" class="btn btn-outline-success btn-xs fw-bold px-2 py-1 mt-2" style="font-size: 0.75rem;" onclick="document.getElementById('db-edit-q-image-input').value=''; document.getElementById('db-edit-q-image-input').click()">
+                      <i class="fa-solid fa-upload me-1"></i> เปลี่ยนรูปข้อสอบ
+                    </button>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold">ระดับชั้น</label>
+                    <select class="form-select form-select-sm" id="db-edit-q-grade" required>
+                      <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+                      <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+                      <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+                    </select>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold">วิชา</label>
+                    <select class="form-select form-select-sm" id="db-edit-q-subject" required>
+                      <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                      <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+                      <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+                      <option value="ภาษาไทย">ภาษาไทย</option>
+                    </select>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold">ปีการศึกษา</label>
+                    <input type="number" class="form-control form-control-sm" id="db-edit-q-year" required>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold text-primary">ข้อที่</label>
+                    <input type="text" class="form-control form-control-sm" id="db-edit-q-number" required>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold text-success">คำตอบที่ถูกต้อง</label>
+                    <select class="form-select form-select-sm" id="db-edit-q-answer" required>
+                      <option value="A">ตัวเลือก A / 1</option>
+                      <option value="B">ตัวเลือก B / 2</option>
+                      <option value="C">ตัวเลือก C / 3</option>
+                      <option value="D">ตัวเลือก D / 4</option>
+                    </select>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold">ความยากง่าย</label>
+                    <select class="form-select form-select-sm" id="db-edit-q-difficulty">
+                      <option value="Easy">ง่าย (Easy)</option>
+                      <option value="Medium">ปานกลาง (Medium)</option>
+                      <option value="Hard">ยาก (Hard)</option>
+                    </select>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label fw-bold">Bloom's Taxonomy</label>
+                    <select class="form-select form-select-sm" id="db-edit-q-bloom">
+                      <option value="Remembering">Remembering (ความจำ)</option>
+                      <option value="Understanding">Understanding (ความเข้าใจ)</option>
+                      <option value="Applying">Applying (การประยุกต์ใช้)</option>
+                      <option value="Analyzing">Analyzing (การวิเคราะห์)</option>
+                      <option value="Evaluating">Evaluating (การประเมินค่า)</option>
+                      <option value="Creating">Creating (การคิดสร้างสรรค์)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Right sub-column: Text contents and indicators -->
+                <div class="col-lg-7">
+                  <div class="mb-3">
+                    <label class="form-label fw-bold">ข้อความคำถาม (OCR)</label>
+                    <textarea class="form-control form-control-sm" id="db-edit-q-ocr" rows="4" required style="font-size: 0.85rem;"></textarea>
+                  </div>
+
+                  <div class="row g-2">
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold" style="font-size: 0.85rem;">ตัวเลือก A / 1</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-choiceA" required>
+                    </div>
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold" style="font-size: 0.85rem;">ตัวเลือก B / 2</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-choiceB" required>
+                    </div>
+                  </div>
+
+                  <div class="row g-2">
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold" style="font-size: 0.85rem;">ตัวเลือก C / 3</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-choiceC" required>
+                    </div>
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold" style="font-size: 0.85rem;">ตัวเลือก D / 4</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-choiceD" required>
+                    </div>
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label fw-bold">หัวข้อบทเรียน (Topic)</label>
+                    <input type="text" class="form-control form-control-sm" id="db-edit-q-topic">
+                  </div>
+
+                  <div class="mb-2 p-2 rounded bg-light border">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label class="form-label fw-bold small text-primary mb-0"><i class="fa-solid fa-bullseye me-1"></i> ผังตัวชี้วัด Blueprint 2569:</label>
+                      <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2 py-0.5" id="btn-ai-realign-single" onclick="realignCurrentQuestionWithAI()" style="font-size: 0.74rem;">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1 text-warning"></i> ✨ AI ปรับตัวชี้วัดตาม Blueprint
+                      </button>
+                    </div>
+                    <select class="form-select form-select-sm" id="db-edit-q-bp-picker" onchange="applyBlueprintPickerToInputs(this)">
+                      <option value="">-- เลือกตัวชี้วัดจาก Blueprint 2569 --</option>
+                    </select>
+                  </div>
+
+                  <div class="row g-2">
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold small">มาตรฐานการเรียนรู้</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-standard" placeholder="เช่น ค 1.2">
+                    </div>
+                    <div class="col-6 mb-2">
+                      <label class="form-label fw-bold small">ตัวชี้วัด</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-indicator" placeholder="เช่น ม.3/2">
+                    </div>
+                  </div>
+
+                  <div class="mb-3 border-top pt-2 mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                      <label class="form-label fw-bold text-success mb-0"><i class="fa-solid fa-file-circle-check me-1"></i> เฉลยละเอียด (Detailed Solution)</label>
+                      <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2 py-1 shadow-sm" id="btn-ai-generate-sol" onclick="generateAISolutionForCurrentQuestion()" style="font-size: 0.78rem;">
+                        <i class="fa-solid fa-wand-magic-sparkles me-1 text-warning"></i> ✨ สร้าง/ตรวจสอบเฉลยด้วย AI (Gemini 3.7 Flash)
+                      </button>
+                    </div>
+                    <textarea class="form-control form-control-sm" id="db-edit-q-detailed-solution" rows="5" placeholder="ระบุวิธีคิด หรือ คำอธิบายเฉลยแบบละเอียด..." style="font-size: 0.85rem;"></textarea>
+                  </div>
+
+                  <div class="mb-3 border rounded p-2 bg-light text-center">
+                    <p class="form-label fw-bold mb-2 text-success"><i class="fa-solid fa-image me-1"></i> ภาพเฉลยละเอียด (Solution Image):</p>
+                    <img id="db-edit-sol-preview" src="https://placehold.co/400x200?text=No+Image" class="img-fluid border mb-2" style="max-height: 250px;">
+                    <input type="file" id="db-edit-sol-upload" class="d-none" accept="image/*" onchange="handleNewSolutionImageSelected(this)">
+                    <button type="button" class="btn btn-sm btn-outline-success mt-2 d-block mx-auto" onclick="document.getElementById('db-edit-sol-upload').click()">
+                      <i class="fa-solid fa-upload me-1"></i> อัปโหลดรูปเฉลยใหม่
+                    </button>
+                    <div class="mt-3 text-start">
+                      <label style="font-size: 0.75rem;" class="text-muted fw-bold">หรือระบุรหัสไฟล์ (Drive ID):</label>
+                      <input type="text" class="form-control form-control-sm" id="db-edit-q-solution-image" placeholder="รหัสไฟล์ภาพเฉลยจาก Google Drive...">
+                    </div>
+                  </div>
+
+                  <div class="row g-2 mt-3 border-top pt-3">
+                    <div class="col-6">
+                      <button type="button" class="btn btn-success btn-sm w-100 py-2.5 fw-bold" onclick="saveQuestionChanges()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการแก้ไข
+                      </button>
+                    </div>
+                    <div class="col-6">
+                      <button type="button" class="btn btn-danger btn-sm w-100 py-2.5 fw-bold" onclick="deleteQuestionFromDb()">
+                        <i class="fa-solid fa-trash-can me-1"></i> ลบข้อสอบออกจากคลัง
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- AI History Modal -->
+<div class="modal fade" id="aiHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-clock-rotate-left me-2"></i> ประวัติการประมวลผล AI</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <!-- Tabs -->
+        <ul class="nav nav-tabs nav-fill" id="aiHistoryTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-bold" id="hist-questions-tab" data-bs-toggle="tab" data-bs-target="#hist-questions" type="button" role="tab" onclick="fetchAIHistory('QUESTIONS')">
+              📝 โครงสร้างข้อสอบ
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="hist-solutions-tab" data-bs-toggle="tab" data-bs-target="#hist-solutions" type="button" role="tab" onclick="fetchAIHistory('SOLUTIONS')">
+              📖 เฉลยละเอียด
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="hist-answerkey-tab" data-bs-toggle="tab" data-bs-target="#hist-answerkey" type="button" role="tab" onclick="fetchAIHistory('ANSWER_KEY')">
+              🔑 เฉลยเบื้องต้น
+            </button>
+          </li>
+        </ul>
+        <!-- Tab Content -->
+        <div class="tab-content p-3" id="aiHistoryTabsContent" style="min-height: 300px; max-height: 500px; overflow-y: auto;">
+          
+          <div class="tab-pane fade show active" id="hist-questions" role="tabpanel">
+            <div id="hist-questions-container" class="text-center py-4">กำลังโหลด...</div>
+          </div>
+          
+          <div class="tab-pane fade" id="hist-solutions" role="tabpanel">
+            <div id="hist-solutions-container" class="text-center py-4">กำลังโหลด...</div>
+          </div>
+          
+          <div class="tab-pane fade" id="hist-answerkey" role="tabpanel">
+            <div id="hist-answerkey-container" class="text-center py-4">กำลังโหลด...</div>
+          </div>
+          
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Batch Blueprint Re-alignment & Audit Modal -->
+<div class="modal fade" id="batchRealignModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header text-dark" style="background: linear-gradient(135deg, #fef08a 0%, #facc15 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles fa-lg text-primary"></i>
+          <div>
+            <h5 class="modal-title fw-bold mb-0">ระบบตรวจสอบและปรับปรุงตัวชี้วัดตาม Test Blueprint 2569 (AI Overhaul)</h5>
+            <div class="small text-muted">จัดระเบียบมาตรฐาน-ตัวชี้วัดในคลังข้อสอบให้สอดคล้องกับเกณฑ์ สทศ. 2569 ด้วย Gemini AI</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4 bg-light">
+        <!-- Audit Summary Health Card -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+          <div class="card-body p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-heart-pulse text-danger me-1"></i> สุขภาพข้อมูลความสอดคล้องกับ Blueprint 2569:</h6>
+              <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="runAuditHealthCheck()">
+                <i class="fa-solid fa-arrows-rotate me-1"></i> ตรวจสอบสถานะล่าสุด
+              </button>
+            </div>
+            
+            <div class="row text-center g-2" id="audit-stats-row">
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ข้อสอบทั้งหมดในคลัง</div>
+                  <div class="h5 fw-bold text-primary mb-0" id="audit-total-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ตรงตาม Blueprint 2569</div>
+                  <div class="h5 fw-bold text-success mb-0" id="audit-matched-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ยังไม่ตรง / รอปรับปรุง</div>
+                  <div class="h5 fw-bold text-danger mb-0" id="audit-unmatched-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ความสอดคล้องรวม</div>
+                  <div class="h5 fw-bold text-warning mb-0" id="audit-percent">- %</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter and Batch Controls -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+          <div class="card-header bg-white fw-bold pt-3 px-3 border-0">
+            <i class="fa-solid fa-sliders text-primary me-1"></i> กำหนดขอบเขตการรัน AI Batch Re-alignment:
+          </div>
+          <div class="card-body p-3 pt-0">
+            <div class="row g-2">
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">ระดับชั้น</label>
+                <select class="form-select form-select-sm" id="batch-realign-grade">
+                  <option value="">ทุกระดับชั้น</option>
+                  <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+                  <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">วิชา</label>
+                <select class="form-select form-select-sm" id="batch-realign-subject">
+                  <option value="">ทุกวิชา</option>
+                  <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                  <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+                  <option value="ภาษาไทย">ภาษาไทย</option>
+                  <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-bold small">ปีการศึกษา</label>
+                <input type="number" class="form-control form-control-sm" id="batch-realign-year" placeholder="ทุกปี">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label fw-bold small">ขนาดชุด (Batch Size)</label>
+                <select class="form-select form-select-sm" id="batch-realign-size">
+                  <option value="10">10 ข้อ</option>
+                  <option value="20" selected>20 ข้อ</option>
+                  <option value="50">50 ข้อ</option>
+                </select>
+              </div>
+              <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check pb-1">
+                  <input class="form-check-input" type="checkbox" id="batch-only-unmatched" checked>
+                  <label class="form-check-label small fw-bold" for="batch-only-unmatched">เฉพาะข้อที่ยังไม่ตรง</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <button type="button" class="btn btn-primary fw-bold px-4 py-2" id="btn-start-batch-realign" onclick="executeBatchRealign()">
+                <i class="fa-solid fa-play me-2"></i> เริ่มรัน AI Batch Re-align
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress and Logs -->
+        <div id="batch-realign-progress-container" class="d-none mb-3">
+          <div class="fw-bold small mb-1" id="batch-realign-status-text">กำลังประมวลผล...</div>
+          <div class="progress mb-2" style="height: 20px;">
+            <div id="batch-realign-progressbar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width: 0%;">0%</div>
+          </div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="table-responsive bg-white border rounded shadow-sm">
+          <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.84rem;">
+            <thead class="table-light">
+              <tr>
+                <th width="15%">รหัสข้อสอบ</th>
+                <th width="20%">ค่าเดิม (Old)</th>
+                <th width="25%">ค่าใหม่ตาม Blueprint 2569</th>
+                <th width="25%">หัวข้อสาระแกนกลาง (Topic)</th>
+                <th width="15%" class="text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="batch-realign-results-tbody">
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">กดปุ่ม "เริ่มรัน AI Batch Re-align" เพื่อเริ่มวิเคราะห์และปรับปรุงข้อมูล</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer bg-white">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="answerKeyModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-list-check me-2"></i> ตรวจสอบผลการวิเคราะห์เฉลยเบื้องต้น</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row mb-3">
+          <div class="col-md-3">
+            <label class="form-label fw-bold">ระดับชั้น (Grade)</label>
+            <select class="form-select form-select-sm" id="ak-grade">
+              <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+              <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+              <option value="ม.6">มัธยมศึกษาปีที่ 6 (ม.6)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">วิชา (Subject)</label>
+            <select class="form-select form-select-sm" id="ak-subject">
+              <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+              <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+              <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+              <option value="ภาษาไทย">ภาษาไทย</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-bold">ปีการศึกษา (Year)</label>
+            <input type="number" class="form-control form-control-sm" id="ak-year" value="2566">
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <button type="button" class="btn btn-primary btn-sm w-100 fw-bold" id="ak-load-btn">
+              <i class="fa-solid fa-download me-1"></i> ดึงรายชื่อข้อสอบ
+            </button>
+          </div>
+        </div>
+        <div class="alert alert-info py-2" style="font-size: 0.9rem;">
+          <i class="fa-solid fa-info-circle me-1"></i> กรุณาเลือกปี วิชา และระดับชั้น แล้วกด "ดึงรายชื่อข้อสอบ" เพื่อแสดงข้อสอบที่มีในฐานข้อมูล จากนั้นระบบจะนำเฉลยที่ AI สกัดได้มาใส่ให้โดยอัตโนมัติ
+        </div>
+        <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+          <table class="table table-bordered table-sm text-center">
+            <thead class="table-light position-sticky top-0">
+              <tr>
+                <th width="30%">ข้อที่</th>
+                <th>คำตอบที่สกัดได้ (A, B, C, D)</th>
+              </tr>
+            </thead>
+            <tbody id="ak-table-body">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button type="button" class="btn btn-success fw-bold" id="ak-save-btn">
+          <i class="fa-solid fa-cloud-arrow-up me-1"></i> ยืนยันอัปเดตลงฐานข้อมูล
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Load PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<script>
+  // Set worker
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+  // State Management for Import view
+  let pdfDoc = null;
+  let pdfArrayBuffer = null;
+  let pdfName = '';
+  let pagesData = {}; // Store { pageNumber: { fileId: x, url: y, imageSrc: z, width: w, height: h, questions: [...] } }
+  let currentPageNumber = 1;
+
+  // DOM Elements
+  const fileInput = document.getElementById('pdf-file-input');
+  const startBtn = document.getElementById('start-process-btn');
+  const placeholder = document.getElementById('admin-placeholder');
+  const logsDiv = document.getElementById('processing-logs');
+  const logOutput = document.getElementById('import-log-output');
+  const progressBar = document.getElementById('import-progress-bar');
+  const verificationPanel = document.getElementById('layout-verification-panel');
+  const pageSelect = document.getElementById('verify-page-select');
+  const canvas = document.getElementById('pdf-canvas');
+  const ctx = canvas.getContext('2d');
+  const canvasWrapper = document.getElementById('canvas-wrapper');
+  
+  // Edit Form Inputs
+  const detailsPlaceholder = document.getElementById('details-placeholder');
+  const detailsForm = document.getElementById('details-form-container');
+  const editIndex = document.getElementById('edit-q-index');
+  const editNum = document.getElementById('edit-q-number');
+  const editOcr = document.getElementById('edit-q-ocr');
+  const editChoiceA = document.getElementById('edit-q-choiceA');
+  const editChoiceB = document.getElementById('edit-q-choiceB');
+  const editChoiceC = document.getElementById('edit-q-choiceC');
+  const editChoiceD = document.getElementById('edit-q-choiceD');
+  const editAnswer = document.getElementById('edit-q-answer');
+  const editDifficulty = document.getElementById('edit-q-difficulty');
+  const editTopic = document.getElementById('edit-q-topic');
+  const editStandard = document.getElementById('edit-q-standard');
+  const editIndicator = document.getElementById('edit-q-indicator');
+  const editBloom = document.getElementById('edit-q-bloom');
+  const updateLocalBtn = document.getElementById('update-local-data-btn');
+  const confirmSaveAllBtn = document.getElementById('confirm-save-all-btn');
+
+  // Triggered when admin view is displayed
+  function initAdminView() {
+    console.log("Admin View Initialized");
+    loadAdminApiKey();
+  }
+
+  // Handle PDF file selection
+  fileInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) {
+      startBtn.disabled = true;
+      return;
+    }
+    
+    pdfName = file.name;
+    const reader = new FileReader();
+    reader.onload = function() {
+      pdfArrayBuffer = this.result;
+      pdfjsLib.getDocument({data: pdfArrayBuffer}).promise.then(function(doc) {
+        pdfDoc = doc;
+        startBtn.disabled = false;
+        notify('สำเร็จ', `อ่านไฟล์ PDF สำเร็จ: ${pdfName} (${doc.numPages} หน้า)`, 'success');
+      }).catch(err => {
+        notify('ข้อผิดพลาด', 'ไม่สามารถอ่านไฟล์ PDF นี้ได้: ' + err.message, 'error');
+        startBtn.disabled = true;
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  // Log message helper
+  function addLog(msg) {
+    const time = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
+    logOutput.innerHTML += `<div>[${time}] ${msg}</div>`;
+    logOutput.scrollTop = logOutput.scrollHeight;
+  }
+
+  // Update progress bar
+  function setProgress(percent, label) {
+    progressBar.style.width = percent + '%';
+    progressBar.innerHTML = Math.round(percent) + '%';
+    if (label) addLog(label);
+  }
+
+  // Start processing button event
+  startBtn.addEventListener('click', async function() {
+    if (!pdfDoc || !pdfArrayBuffer) return;
+
+    placeholder.classList.add('d-none');
+    logsDiv.classList.remove('d-none');
+    verificationPanel.classList.add('d-none');
+    startBtn.disabled = true;
+    fileInput.disabled = true;
+    
+    logOutput.innerHTML = '';
+    setProgress(0, 'เริ่มการทำงาน...');
+    
+    pagesData = {};
+    pageSelect.innerHTML = '';
+
+    const startPageInput = document.getElementById('import-start-page');
+    const endPageInput = document.getElementById('import-end-page');
+    const totalPages = pdfDoc.numPages;
+
+    let startPage = parseInt(startPageInput.value) || 1;
+    if (startPage < 1) startPage = 1;
+    if (startPage > totalPages) startPage = totalPages;
+
+    let endPage = parseInt(endPageInput.value) || totalPages;
+    if (endPage < startPage) endPage = startPage;
+    if (endPage > totalPages) endPage = totalPages;
+
+    let pNum = startPage;
+    const totalToProcess = (endPage - startPage) + 1;
+    let processedCount = 0;
+
+    try {
+      // Page loop
+      for (; pNum <= endPage; pNum++) {
+        processedCount++;
+        setProgress((processedCount - 1) / totalToProcess * 50, `แปลงไฟล์หน้า ${pNum}/${endPage}...`);
+        
+        // 1. Render PDF Page to Canvas at 2.0x scale
+        const page = await pdfDoc.getPage(pNum);
+        const viewport = page.getViewport({ scale: 2.0 });
+        
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = viewport.width;
+        tempCanvas.height = viewport.height;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        await page.render({
+          canvasContext: tempCtx,
+          viewport: viewport
+        }).promise;
+        
+        // Get base64 PNG
+        const base64Data = tempCanvas.toDataURL('image/png');
+        
+        // 2. Upload Page Image to Drive
+        setProgress((processedCount - 0.5) / totalToProcess * 50, `อัปโหลดหน้า ${pNum} ไปยัง Google Drive...`);
+        
+        const uploadRes = await runBackend('uploadPageImage', [pdfName, pNum, base64Data]);
+        if (!uploadRes.success) {
+          throw new Error(`อัปโหลดรูปภาพหน้า ${pNum} ล้มเหลว: ${uploadRes.error}`);
+        }
+        
+        // 3. Request Layout Detection via Gemini API
+        setProgress(processedCount / totalToProcess * 50, `วิเคราะห์หน้า ${pNum} ด้วย Gemini AI...`);
+        
+        const detectRes = await runBackend('detectPageLayout', [uploadRes.fileId, pdfName, pNum]);
+        if (!detectRes.success) {
+          throw new Error(`วิเคราะห์หน้า ${pNum} ล้มเหลว: ${detectRes.error}`);
+        }
+        
+        // Store page data
+        pagesData[pNum] = {
+          fileId: uploadRes.fileId,
+          url: uploadRes.url,
+          imageSrc: base64Data, // local caching for rendering speed
+          width: viewport.width,
+          height: viewport.height,
+          questions: detectRes.layout || []
+        };
+        
+        addLog(`หน้าที่ ${pNum} ตรวจพบข้อสอบทั้งหมด ${pagesData[pNum].questions.length} ข้อ`);
+        
+        // Add option to verify dropdown
+        const opt = document.createElement('option');
+        opt.value = pNum;
+        opt.innerHTML = `หน้า ${pNum} (ข้อสอบ ${pagesData[pNum].questions.length} ข้อ)`;
+        pageSelect.appendChild(opt);
+      }
+      
+      setProgress(100, `ประมวลผล PDF ช่วงหน้า ${startPage}-${endPage} เรียบร้อยแล้ว! กรุณาตรวจสอบตำแหน่งข้อสอบด้านล่าง`);
+      
+      // Load first page into verification panel
+      verificationPanel.classList.remove('d-none');
+      loadVerificationPage(startPage);
+      
+      // Reset start page back to 1 for the next file
+      startPageInput.value = 1;
+      
+    } catch (err) {
+      console.error(err);
+      notify('เกิดข้อผิดพลาด', err.message, 'error');
+      addLog(`ข้อผิดพลาดขั้นรุนแรง: ${err.message}`);
+      
+      // Auto-resume: update start page to the failed page
+      startPageInput.value = pNum;
+      
+      // Load any successfully processed pages up to the error page
+      const processedPages = Object.keys(pagesData).map(Number).sort((a, b) => a - b);
+      if (processedPages.length > 0) {
+        verificationPanel.classList.remove('d-none');
+        loadVerificationPage(processedPages[0]);
+      }
+    } finally {
+      startBtn.disabled = false;
+      document.getElementById('start-answer-key-btn').disabled = false;
+      fileInput.disabled = false;
+    }
+  });
+
+  const startAnswerKeyBtn = document.getElementById('start-answer-key-btn');
+  const akSaveBtn = document.getElementById('ak-save-btn');
+  const akLoadBtn = document.getElementById('ak-load-btn');
+  const akTableBody = document.getElementById('ak-table-body');
+  let currentAnswers = [];
+
+  // Enable/Disable buttons based on file selection
+  fileInput.addEventListener('change', function(e) {
+    if (e.target.files.length > 0) {
+      document.getElementById('start-answer-key-btn').disabled = false;
+    }
+  });
+
+  startAnswerKeyBtn.addEventListener('click', async function() {
+    if (!pdfDoc || !pdfArrayBuffer) return;
+
+    placeholder.classList.add('d-none');
+    logsDiv.classList.remove('d-none');
+    verificationPanel.classList.add('d-none');
+    
+    startBtn.disabled = true;
+    startAnswerKeyBtn.disabled = true;
+    fileInput.disabled = true;
+    
+    logOutput.innerHTML = '';
+    setProgress(0, 'เริ่มกระบวนการสกัดเฉลยเบื้องต้น...');
+    
+    const startPageInput = document.getElementById('import-start-page');
+    let pNum = parseInt(startPageInput.value) || 1;
+
+    try {
+      // 1. Render PDF Page to Canvas at 2.0x scale
+      setProgress(20, `กำลังแปลงไฟล์หน้า ${pNum}...`);
+      const page = await pdfDoc.getPage(pNum);
+      const viewport = page.getViewport({ scale: 2.0 });
+      
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = viewport.width;
+      tempCanvas.height = viewport.height;
+      const tempCtx = tempCanvas.getContext('2d');
+      
+      await page.render({
+        canvasContext: tempCtx,
+        viewport: viewport
+      }).promise;
+      
+      const base64Data = tempCanvas.toDataURL('image/png');
+      
+      // 2. Upload Page Image to Drive
+      setProgress(40, `อัปโหลดหน้า ${pNum} ไปยัง Google Drive...`);
+      const uploadRes = await runBackend('uploadPageImage', [pdfName, pNum, base64Data]);
+      if (!uploadRes.success) {
+        throw new Error(`อัปโหลดรูปภาพล้มเหลว: ${uploadRes.error}`);
+      }
+      
+      // 3. Request Answer Key Extraction via Gemini API
+      setProgress(70, `กำลังให้ Gemini AI อ่านตารางเฉลย...`);
+      const detectRes = await runBackend('analyzeAnswerKey', [uploadRes.fileId, pdfName, pNum]);
+      if (!detectRes.success) {
+        throw new Error(`การวิเคราะห์เฉลยล้มเหลว: ${detectRes.error}`);
+      }
+      
+      setProgress(100, `สกัดเฉลยเรียบร้อยแล้ว จำนวน ${detectRes.answers.length} ข้อ`);
+      
+      setProgress(100, `สกัดเฉลยเรียบร้อยแล้ว จำนวน ${detectRes.answers.length} ข้อ`);
+      
+      // Render the Preview Modal (Show AI Answers Immediately)
+      currentAnswers = detectRes.answers;
+      renderAnswerKeyTable();
+
+      const akModal = new bootstrap.Modal(document.getElementById('answerKeyModal'));
+      akModal.show();
+      
+    } catch (err) {
+      console.error(err);
+      notify('เกิดข้อผิดพลาด', err.message, 'error');
+      addLog(`ข้อผิดพลาดขั้นรุนแรง: ${err.message}`);
+    } finally {
+      startBtn.disabled = false;
+      startAnswerKeyBtn.disabled = false;
+      fileInput.disabled = false;
+    }
+  });
+
+  // Helper function to render the Answer Key Table
+  function renderAnswerKeyTable(dbQuestions = null) {
+    const aiNums = currentAnswers.map(a => parseInt(a.questionNumber)).filter(n => !isNaN(n));
+    let dbNums = [];
+    let dbMap = {};
+    
+    if (dbQuestions !== null) {
+      dbNums = dbQuestions.map(q => parseInt(q.QuestionNumber)).filter(n => !isNaN(n));
+      dbQuestions.forEach(q => { dbMap[parseInt(q.QuestionNumber)] = true; });
+    }
+    
+    // Merge numbers from AI and DB
+    const allNums = [...new Set([...aiNums, ...dbNums])].sort((a, b) => a - b);
+    
+    const aiMap = {};
+    currentAnswers.forEach(ans => {
+      aiMap[parseInt(ans.questionNumber)] = ans.answer;
+    });
+
+    akTableBody.innerHTML = '';
+    
+    if (allNums.length === 0) {
+      akTableBody.innerHTML = '<tr><td colspan="2" class="text-muted py-4">ไม่พบข้อมูลเฉลย</td></tr>';
+      return;
+    }
+    
+    // Optional debug message if DB was fetched
+    if (dbQuestions !== null) {
+      const debugMsg = `ข้อมูล: ดึงโจทย์จากฐานข้อมูลได้ ${dbNums.length} ข้อ | AI สกัดเฉลยได้ ${aiNums.length} ข้อ`;
+      akTableBody.innerHTML = `<tr><td colspan="2" class="text-muted bg-light" style="font-size:0.8rem;"><i class="fa-solid fa-circle-info me-1"></i> ${debugMsg}</td></tr>`;
+    }
+
+    allNums.forEach(num => {
+      const tr = document.createElement('tr');
+      const aiAnswer = aiMap[num] || '';
+      
+      // Show warning if fetched DB but this question is missing in DB
+      let warningHtml = '';
+      if (dbQuestions !== null && !dbMap[num]) {
+        warningHtml = `<i class="fa-solid fa-triangle-exclamation text-warning ms-1" title="ยังไม่ได้นำเข้าโจทย์ข้อนี้ในฐานข้อมูล (ระบบจะบันทึกเฉลยไว้ให้ก่อน)"></i>`;
+      }
+      
+      tr.innerHTML = `
+        <td class="fw-bold align-middle">ข้อ ${num} ${warningHtml}</td>
+        <td>
+          <input type="text" class="form-control form-control-sm text-center fw-bold text-success ak-input" data-qnum="${num}" value="${aiAnswer}">
+        </td>
+      `;
+      akTableBody.appendChild(tr);
+    });
+  }
+
+  akLoadBtn.addEventListener('click', async function() {
+    const criteria = {
+      grade: document.getElementById('ak-grade').value,
+      subject: document.getElementById('ak-subject').value,
+      year: parseInt(document.getElementById('ak-year').value) || 2566,
+      bypassCache: true
+    };
+    
+    akLoadBtn.disabled = true;
+    const originalText = akLoadBtn.innerHTML;
+    akLoadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>กำลังดึงข้อมูล...';
+
+    try {
+      const res = await runBackend('searchQuestions', ['', '', criteria]); 
+      if (!res.success) {
+        throw new Error(res.error);
+      }
+      
+      const questions = res.results || [];
+      renderAnswerKeyTable(questions);
+      
+    } catch (err) {
+      akTableBody.innerHTML = `<tr><td colspan="2" class="text-danger py-3">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
+      notify('เกิดข้อผิดพลาด', err.message, 'error');
+    } finally {
+      akLoadBtn.disabled = false;
+      akLoadBtn.innerHTML = originalText;
+    }
+  });
+
+  akSaveBtn.addEventListener('click', async function() {
+    // Gather modified answers from DOM
+    const inputs = document.querySelectorAll('.ak-input');
+    const answersData = [];
+    inputs.forEach(input => {
+      answersData.push({
+        questionNumber: parseInt(input.getAttribute('data-qnum')),
+        answer: input.value.trim().toUpperCase()
+      });
+    });
+
+    const criteria = {
+      grade: document.getElementById('ak-grade').value,
+      subject: document.getElementById('ak-subject').value,
+      year: parseInt(document.getElementById('ak-year').value) || 2566
+    };
+    
+    if (answersData.length === 0) return;
+    
+    akSaveBtn.disabled = true;
+    const originalText = akSaveBtn.innerHTML;
+    akSaveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>กำลังบันทึก...';
+
+    try {
+      const res = await runBackend('batchUpdateAnswers', [criteria, answersData]);
+      if (res.success) {
+        notify('สำเร็จ', `อัปเดตเฉลยเข้าระบบเรียบร้อยแล้ว จำนวน ${res.updatedCount} ข้อ`, 'success');
+        bootstrap.Modal.getInstance(document.getElementById('answerKeyModal')).hide();
+      } else {
+        notify('ข้อผิดพลาด', `การอัปเดตล้มเหลว: ${res.error}`, 'error');
+      }
+    } catch (err) {
+      notify('เกิดข้อผิดพลาด', err.message, 'error');
+    } finally {
+      akSaveBtn.disabled = false;
+      akSaveBtn.innerHTML = originalText;
+    }
+  });
+
+  // Selected question index variable
+  let selectedIdx = null;
+
+  // Render overlay bounding boxes & checklist badges
+  function loadVerificationPage(pNum) {
+    currentPageNumber = parseInt(pNum);
+    const pData = pagesData[currentPageNumber];
+    if (!pData) return;
+    
+    document.getElementById('processing-page-badge').classList.remove('d-none');
+    document.getElementById('processing-page-badge').innerText = `หน้า ${currentPageNumber} / ${pdfDoc.numPages}`;
+    
+    // Reset Form details & Selection
+    selectedIdx = null;
+    detailsForm.classList.add('d-none');
+    detailsPlaceholder.classList.remove('d-none');
+
+    // Render Checklist Badges
+    renderChecklistBadges();
+
+    // Draw page image onto canvas
+    const img = new Image();
+    img.onload = function() {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      
+      // Clear old overlays
+      const overlays = canvasWrapper.querySelectorAll('.bbox-overlay');
+      overlays.forEach(o => o.remove());
+      
+      // Render overlay bounding boxes
+      pData.questions.forEach((q, idx) => {
+        const box = q.boundingBox;
+        if (!box) return;
+        
+        const overlay = document.createElement('div');
+        overlay.className = 'bbox-overlay';
+        if (q.verified) {
+          overlay.classList.add('verified');
+        }
+        overlay.dataset.index = idx;
+        
+        // Calculate coordinates (normalized on 0-1000 scale)
+        const left = (box.xmin / 1000) * img.width;
+        const top = (box.ymin / 1000) * img.height;
+        const w = ((box.xmax - box.xmin) / 1000) * img.width;
+        const h = ((box.ymax - box.ymin) / 1000) * img.height;
+        
+        overlay.style.left = left + 'px';
+        overlay.style.top = top + 'px';
+        overlay.style.width = w + 'px';
+        overlay.style.height = h + 'px';
+        
+        // Tooltip displaying Question number
+        overlay.title = `ข้อที่ ${q.questionNumber}`;
+        overlay.innerHTML = `<span class="badge ${q.verified ? 'bg-success' : 'bg-primary'} m-1">${q.questionNumber}</span>`;
+        
+        overlay.addEventListener('click', function(e) {
+          e.stopPropagation();
+          selectQuestionItem(idx);
+        });
+        
+        canvasWrapper.appendChild(overlay);
+      });
+    };
+    img.src = pData.imageSrc;
+  }
+
+  // Render Checklist Badges helper
+  function renderChecklistBadges() {
+    const listContainer = document.getElementById('question-badges-list');
+    listContainer.innerHTML = '';
+    const pData = pagesData[currentPageNumber];
+    if (!pData || !pData.questions || pData.questions.length === 0) {
+      listContainer.innerHTML = '<span class="text-muted" style="font-size: 0.85rem;">ไม่มีข้อสอบในหน้านี้</span>';
+      return;
+    }
+
+    pData.questions.forEach((q, idx) => {
+      const badge = document.createElement('button');
+      badge.type = 'button';
+      
+      let btnClass = 'btn btn-sm btn-outline-secondary';
+      if (q.verified) {
+        btnClass = 'btn btn-sm btn-success';
+      }
+      if (selectedIdx === idx) {
+        btnClass = q.verified ? 'btn btn-sm btn-success border-3 border-dark fw-bold' : 'btn btn-sm btn-primary fw-bold';
+      }
+      
+      badge.className = `${btnClass} me-1 mb-1`;
+      badge.innerHTML = `<i class="fa-solid ${q.verified ? 'fa-check-circle' : 'fa-circle-question'} me-1"></i> ข้อ ${q.questionNumber}`;
+      badge.addEventListener('click', () => {
+        selectQuestionItem(idx);
+      });
+      listContainer.appendChild(badge);
+    });
+  }
+
+  // Handle Selection wrapper
+  function selectQuestionItem(idx) {
+    selectedIdx = idx;
+    
+    // Highlight active bounding box in canvas wrapper
+    canvasWrapper.querySelectorAll('.bbox-overlay').forEach(o => {
+      if (parseInt(o.dataset.index) === idx) {
+        o.classList.add('active');
+      } else {
+        o.classList.remove('active');
+      }
+    });
+
+    // Update Checklist Badges
+    renderChecklistBadges();
+    
+    // Show Details Form
+    showQuestionDetails(idx);
+  }
+
+  // Handle page verify dropdown change
+  pageSelect.addEventListener('change', function() {
+    loadVerificationPage(this.value);
+  });
+
+  // Populate metadata form details
+  async function showQuestionDetails(idx) {
+    const pData = pagesData[currentPageNumber];
+    const q = pData.questions[idx];
+    if (!q) return;
+    
+    detailsPlaceholder.classList.add('d-none');
+    detailsForm.classList.remove('d-none');
+    
+    editIndex.value = idx;
+    editNum.value = q.questionNumber || '';
+    editOcr.value = q.ocrText || '';
+    editChoiceA.value = q.choiceA || '';
+    editChoiceB.value = q.choiceB || '';
+    editChoiceC.value = q.choiceC || '';
+    editChoiceD.value = q.choiceD || '';
+    editAnswer.value = q.answer || 'A';
+    editDifficulty.value = q.difficulty || 'Medium';
+    editTopic.value = q.topic || '';
+    editStandard.value = q.learningStandard || '';
+    editIndicator.value = q.indicator || '';
+    editBloom.value = q.bloom || 'Understanding';
+    
+    const verifiedToggle = document.getElementById('edit-q-verified');
+    verifiedToggle.checked = !!q.verified;
+
+    // Load Crop Preview
+    const previewImg = document.getElementById('edit-q-preview');
+    if (q.boundingBox) {
+      previewImg.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><text x="10" y="25" fill="grey">Loading...</text></svg>';
+      const cropBase64 = await cropImage(pData.imageSrc, q.boundingBox, pData.width, pData.height);
+      previewImg.src = cropBase64;
+    } else {
+      previewImg.src = '';
+    }
+
+    // Load Solution Fields
+    document.getElementById('edit-q-detailed-solution').value = q.detailedSolution || '';
+    document.getElementById('edit-q-solution-image').value = q.solutionImage || '';
+    
+    const previewSolImg = document.getElementById('edit-sol-preview');
+    if (q.solutionImageBase64) {
+      previewSolImg.src = 'data:image/png;base64,' + q.solutionImageBase64;
+    } else if (q.solutionImage) {
+      previewSolImg.src = 'https://lh3.googleusercontent.com/d/' + q.solutionImage;
+    } else {
+      previewSolImg.src = 'https://placehold.co/400x200?text=No+Image';
+    }
+  }
+
+  // Handle Solution Image Selection
+  window.handleImportSolutionImageSelected = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      notify('ขนาดไฟล์ใหญ่เกินไป', 'กรุณาเลือกไฟล์ภาพที่มีขนาดไม่เกิน 10MB', 'warning');
+      input.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const b64 = e.target.result.split(',')[1] || e.target.result;
+      document.getElementById('edit-sol-preview').src = e.target.result;
+      if (selectedIdx !== null) {
+        const pData = pagesData[currentPageNumber];
+        const q = pData.questions[selectedIdx];
+        q.solutionImageBase64 = b64;
+        saveCurrentFormToState();
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Auto-save form fields
+  function saveCurrentFormToState() {
+    if (selectedIdx === null) return;
+    const pData = pagesData[currentPageNumber];
+    const q = pData.questions[selectedIdx];
+    if (!q) return;
+
+    q.questionNumber = editNum.value.trim() || '0';
+    q.ocrText = editOcr.value;
+    q.choiceA = editChoiceA.value;
+    q.choiceB = editChoiceB.value;
+    q.choiceC = editChoiceC.value;
+    q.choiceD = editChoiceD.value;
+    q.answer = editAnswer.value;
+    q.difficulty = editDifficulty.value;
+    q.topic = editTopic.value;
+    q.learningStandard = editStandard.value;
+    q.indicator = editIndicator.value;
+    q.bloom = editBloom.value;
+    q.detailedSolution = document.getElementById('edit-q-detailed-solution').value;
+    q.solutionImage = document.getElementById('edit-q-solution-image').value;
+    q.verified = document.getElementById('edit-q-verified').checked;
+
+    // Update overlay label and color style
+    const overlays = canvasWrapper.querySelectorAll('.bbox-overlay');
+    overlays.forEach(o => {
+      if (parseInt(o.dataset.index) === selectedIdx) {
+        o.innerHTML = `<span class="badge ${q.verified ? 'bg-success' : 'bg-primary'} m-1">${q.questionNumber}</span>`;
+        if (q.verified) {
+          o.classList.add('verified');
+        } else {
+          o.classList.remove('verified');
+        }
+      }
+    });
+
+    // Update badges without resetting form focus
+    renderChecklistBadges();
+  }
+
+  // Bind Form Inputs for Auto-save
+  const formFields = [
+    editNum, editOcr, editChoiceA, editChoiceB, editChoiceC, editChoiceD,
+    editAnswer, editDifficulty, editTopic, editStandard, editIndicator, editBloom,
+    document.getElementById('edit-q-detailed-solution'),
+    document.getElementById('edit-q-solution-image')
+  ];
+  formFields.forEach(field => {
+    field.addEventListener('input', saveCurrentFormToState);
+    field.addEventListener('change', saveCurrentFormToState);
+  });
+  document.getElementById('edit-q-verified').addEventListener('change', saveCurrentFormToState);
+
+  // Add manual question item
+  document.getElementById('add-manual-q-btn').addEventListener('click', function() {
+    const pData = pagesData[currentPageNumber];
+    if (!pData) return;
+
+    // Calculate a default next question number
+    let nextNum = '1';
+    if (pData.questions.length > 0) {
+      const numbers = pData.questions.map(q => parseFloat(q.questionNumber) || parseInt(q.questionNumber) || 0);
+      nextNum = String(Math.floor(Math.max(...numbers)) + 1);
+    }
+
+    // Default center-positioned box
+    const newQ = {
+      questionNumber: nextNum,
+      ocrText: 'ข้อความคำถามใหม่...',
+      choiceA: '',
+      choiceB: '',
+      choiceC: '',
+      choiceD: '',
+      answer: 'A',
+      difficulty: 'Medium',
+      topic: '',
+      learningStandard: '',
+      indicator: '',
+      bloom: 'Understanding',
+      verified: false,
+      boundingBox: {
+        ymin: 400,
+        xmin: 350,
+        ymax: 600,
+        xmax: 650
+      }
+    };
+
+    pData.questions.push(newQ);
+    const newIdx = pData.questions.length - 1;
+
+    // Redraw and Select
+    loadVerificationPage(currentPageNumber);
+    selectQuestionItem(newIdx);
+    notify('สำเร็จ', `เพิ่มข้อสอบข้อที่ ${nextNum} ใหม่แล้ว กรุณาลากปรับตำแหน่งกรอบบนรูปภาพ`, 'info');
+  });
+
+  // Delete current question item
+  document.getElementById('delete-q-btn').addEventListener('click', async function() {
+    if (selectedIdx === null) return;
+    const pData = pagesData[currentPageNumber];
+    if (!pData) return;
+
+    const confirmDel = await Swal.fire({
+      title: 'ต้องการลบข้อนี้หรือไม่?',
+      text: `ลบข้อสอบข้อที่ ${editNum.value} ออกจากหน้าประมวลผลนี้ชั่วคราว`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ลบออก',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d33'
+    });
+
+    if (!confirmDel.isConfirmed) return;
+
+    pData.questions.splice(selectedIdx, 1);
+    
+    // Reload page
+    loadVerificationPage(currentPageNumber);
+    notify('ลบสำเร็จ', 'ลบข้อสอบออกชั่วคราวแล้ว', 'success');
+  });
+
+  // Mouse Drag Bbox Drawing
+  let isDrawing = false;
+  let startX = 0;
+  let startY = 0;
+  
+  canvasWrapper.addEventListener('mousedown', function(e) {
+    if (selectedIdx === null) return;
+    if (e.target.className === 'bbox-overlay' || e.target.closest('.bbox-overlay')) return;
+    
+    isDrawing = true;
+    const rect = canvasWrapper.getBoundingClientRect();
+    startX = e.clientX - rect.left;
+    startY = e.clientY - rect.top;
+    
+    const tempBox = document.getElementById('temp-draw-box');
+    tempBox.style.left = startX + 'px';
+    tempBox.style.top = startY + 'px';
+    tempBox.style.width = '0px';
+    tempBox.style.height = '0px';
+    tempBox.style.display = 'block';
+    
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!isDrawing) return;
+    const rect = canvasWrapper.getBoundingClientRect();
+    const currentX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const currentY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    
+    const left = Math.min(startX, currentX);
+    const top = Math.min(startY, currentY);
+    const w = Math.abs(startX - currentX);
+    const h = Math.abs(startY - currentY);
+    
+    const tempBox = document.getElementById('temp-draw-box');
+    tempBox.style.left = left + 'px';
+    tempBox.style.top = top + 'px';
+    tempBox.style.width = w + 'px';
+    tempBox.style.height = h + 'px';
+  });
+
+  document.addEventListener('mouseup', function(e) {
+    if (!isDrawing) return;
+    isDrawing = false;
+    
+    const tempBox = document.getElementById('temp-draw-box');
+    tempBox.style.display = 'none';
+    
+    const rect = canvasWrapper.getBoundingClientRect();
+    const left = parseFloat(tempBox.style.left);
+    const top = parseFloat(tempBox.style.top);
+    const w = parseFloat(tempBox.style.width);
+    const h = parseFloat(tempBox.style.height);
+    
+    if (w > 15 && h > 15) {
+      const pData = pagesData[currentPageNumber];
+      const q = pData.questions[selectedIdx];
+      
+      q.boundingBox = {
+        ymin: Math.round((top / rect.height) * 1000),
+        xmin: Math.round((left / rect.width) * 1000),
+        ymax: Math.round(((top + h) / rect.height) * 1000),
+        xmax: Math.round(((left + w) / rect.width) * 1000)
+      };
+      
+      loadVerificationPage(currentPageNumber);
+      selectQuestionItem(selectedIdx);
+    }
+  });
+
+  // Crop Canvas helper function
+  function cropImage(imgSrc, box, origW, origH) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = function() {
+        const x = (box.xmin / 1000) * img.width;
+        const y = (box.ymin / 1000) * img.height;
+        const w = ((box.xmax - box.xmin) / 1000) * img.width;
+        const h = ((box.ymax - box.ymin) / 1000) * img.height;
+        
+        const cropCanvas = document.createElement('canvas');
+        cropCanvas.width = w;
+        cropCanvas.height = h;
+        const cropCtx = cropCanvas.getContext('2d');
+        
+        cropCtx.drawImage(img, x, y, w, h, 0, 0, w, h);
+        resolve(cropCanvas.toDataURL('image/png'));
+      };
+      img.src = imgSrc;
+    });
+  }
+
+  // Import Page Questions to Sheets Database
+  confirmSaveAllBtn.addEventListener('click', async function() {
+    const pData = pagesData[currentPageNumber];
+    if (!pData || pData.questions.length === 0) {
+      notify('คำเตือน', 'ไม่มีข้อมูลข้อสอบสำหรับการประมวลผล', 'warning');
+      return;
+    }
+
+    const totalQuestions = pData.questions.length;
+    const verifiedQuestions = pData.questions.filter(q => q.verified).length;
+    const unverifiedQuestions = totalQuestions - verifiedQuestions;
+
+    let importTargets = [];
+
+    if (unverifiedQuestions > 0) {
+      const { value: importMode } = await Swal.fire({
+        title: 'ยืนยันการนำเข้าข้อสอบ',
+        html: `
+          <div class="text-start">
+            <p>พบข้อมูลในหน้านี้ทั้งหมด <strong>${totalQuestions} ข้อ</strong>:</p>
+            <ul>
+              <li class="text-success">ตรวจสอบและยืนยันแล้ว: <strong>${verifiedQuestions} ข้อ</strong></li>
+              <li class="text-danger">ยังไม่ผ่านการตรวจสอบ: <strong>${unverifiedQuestions} ข้อ</strong></li>
+            </ul>
+            <p class="mb-2">กรุณาเลือกรูปแบบที่ต้องการนำเข้า:</p>
+          </div>
+        `,
+        input: 'select',
+        inputOptions: {
+          'verified': `นำเข้าเฉพาะข้อที่ตรวจสอบแล้วเท่านั้น (${verifiedQuestions} ข้อ)`,
+          'all': `นำเข้าทั้งหมดรวมถึงข้อที่ยังไม่ได้ตรวจสอบ (${totalQuestions} ข้อ)`
+        },
+        inputValue: 'verified',
+        showCancelButton: true,
+        confirmButtonText: 'ดำเนินการต่อ',
+        cancelButtonText: 'ยกเลิกเพื่อตรวจสอบก่อน',
+        confirmButtonColor: '#198754'
+      });
+
+      if (!importMode) return; // User cancelled
+
+      if (importMode === 'verified') {
+        importTargets = pData.questions.filter(q => q.verified);
+      } else {
+        importTargets = pData.questions;
+      }
+    } else {
+      // All are verified
+      const confirmRes = await Swal.fire({
+        title: 'ต้องการนำเข้าข้อมูลหรือไม่?',
+        text: `นำเข้าข้อสอบที่ตรวจสอบแล้วทั้งหมด ${totalQuestions} ข้อ เข้าสู่คลังระบบ`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันนำเข้า',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#198754'
+      });
+
+      if (!confirmRes.isConfirmed) return;
+      importTargets = pData.questions;
+    }
+
+    if (importTargets.length === 0) {
+      notify('คำเตือน', 'ไม่มีข้อสอบที่ตรงตามเงื่อนไขที่เลือก (ไม่มีข้อที่ได้รับการตรวจสอบ)', 'warning');
+      return;
+    }
+
+    showLoader(`กำลังดำเนินการตัดกรอบและนำเข้าข้อสอบ...`);
+
+    try {
+      const grade = document.getElementById('import-grade').value;
+      const subject = document.getElementById('import-subject').value;
+      const year = document.getElementById('import-year').value;
+      
+      for (let i = 0; i < importTargets.length; i++) {
+        const q = importTargets[i];
+        
+        showLoader(`กำลังนำเข้าข้อสอบข้อที่ ${q.questionNumber} (${i + 1}/${importTargets.length})...`);
+        
+        // 1. Crop image in client browser
+        const cropBase64 = await cropImage(pData.imageSrc, q.boundingBox, pData.width, pData.height);
+        
+        // 2. Prepare metadata
+        const questionData = {
+          grade: grade,
+          subject: subject,
+          year: year,
+          questionNumber: q.questionNumber,
+          ocrText: q.ocrText,
+          choiceA: q.choiceA,
+          choiceB: q.choiceB,
+          choiceC: q.choiceC,
+          choiceD: q.choiceD,
+          answer: q.answer,
+          topic: q.topic,
+          subtopic: q.subtopic,
+          learningStandard: q.learningStandard,
+          indicator: q.indicator,
+          difficulty: q.difficulty,
+          bloom: q.bloom,
+          detailedSolution: q.detailedSolution || '',
+          solutionImage: q.solutionImage || '',
+          solutionImageBase64: q.solutionImageBase64 || '',
+          keywords: q.keywords || [],
+          boundingBox: JSON.stringify(q.boundingBox),
+          pdfId: pData.fileId
+        };
+        
+        // 3. Save to Google Drive & Google Sheets DB via backend
+        const saveRes = await runBackend('saveCroppedQuestion', [pdfName, currentPageNumber, questionData, cropBase64]);
+        if (!saveRes.success) {
+          throw new Error(`บันทึกข้อสอบข้อที่ ${q.questionNumber} ล้มเหลว: ${saveRes.error}`);
+        }
+      }
+      
+      hideLoader();
+      notify('เรียบร้อย', `นำเข้าข้อมูลข้อสอบสำเร็จทั้งหมด ${importTargets.length} ข้อ!`, 'success');
+      
+      // Update UI log info
+      addLog(`[นำเข้าเรียบร้อย] หน้า ${currentPageNumber} นำเข้าเข้าระบบสำเร็จ ${importTargets.length} ข้อ`);
+      
+    } catch (e) {
+      hideLoader();
+      notify('ข้อผิดพลาด', 'นำเข้าข้อมูลล้มเหลว: ' + e.message, 'error');
+    }
+  });
+
+  /**
+   * Helper utility to run backend GAS server functions wrapping run handlers.
+   */
+  function runBackend(funcName, args) {
+    if (typeof window.callBackend === 'function' && window.callBackend !== runBackend) {
+      return window.callBackend(funcName, args);
+    }
+    return new Promise((resolve, reject) => {
+      const user = localStorage.getItem('onet_auth_user') || '';
+      const pass = localStorage.getItem('onet_auth_pass') || '';
+      const sessionToken = localStorage.getItem('onet_session_token') || sessionStorage.getItem('onet_session_token') || '';
+      
+      const authUser = user || sessionToken;
+      const authPass = pass || sessionToken;
+      
+      let finalArgs = args || [];
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (funcName !== 'loginUser' && funcName !== 'registerUser') {
+          finalArgs = [authUser, authPass, ...finalArgs];
+        }
+        const runner = google.script.run
+          .withSuccessHandler(res => {
+            if (res === null || res === undefined) {
+              reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
+            } else {
+              resolve(res);
+            }
+          })
+          .withFailureHandler(err => reject(err));
+        runner[funcName].apply(runner, finalArgs);
+        return;
+      }
+
+      const apiUrl = window.GAS_API_URL || "https://script.google.com/macros/s/AKfycbyDZUs_QoGGoasOAgo_4t5ygjEWMQJT4dnQ8z0VvDBDernrr5hxAeCz2xwSlIbhLq1PrA/exec";
+      fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: funcName, args: finalArgs, user: authUser, pass: authPass, sessionToken: sessionToken }),
+        redirect: 'follow'
+      })
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP Error ' + r.status);
+        return r.json();
+      })
+      .then(d => {
+        if (d === null || d === undefined) reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
+        else resolve(d);
+      })
+      .catch(e => reject(e));
+    });
+  }
+
+  // Load and check Gemini API Key status
+  async function loadAdminApiKey() {
+    const keyStatusText = document.getElementById('api-key-status-text');
+    const keyInput = document.getElementById('settings-api-key');
+    
+    keyStatusText.innerText = 'กำลังโหลดสถานะ API Key...';
+    try {
+      const res = await runBackend('getGeminiApiKey');
+      if (res.success) {
+        if (res.isDefault) {
+          keyInput.value = '';
+          keyInput.placeholder = 'ใช้ API Key เริ่มต้นของระบบ (แชร์โควตา)';
+          keyStatusText.innerHTML = '<span class="text-primary fw-bold"><i class="fa-solid fa-circle-info me-1"></i> ใช้ API Key เริ่มต้นของระบบ (แชร์โควตา)</span>';
+        } else {
+          keyInput.value = res.rawInput || '';
+          keyInput.placeholder = 'ป้อน Gemini API Key ของคุณที่นี่ (หนึ่งคีย์ต่อหนึ่งบรรทัด)';
+          keyStatusText.innerHTML = `<span class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> ใช้ API Key ส่วนตัวทั้งหมด ${res.keys.length} คีย์</span>`;
+        }
+      } else {
+        keyStatusText.innerText = 'ไม่สามารถโหลดสถานะได้: ' + res.error;
+      }
+    } catch (err) {
+      keyStatusText.innerText = 'เกิดข้อผิดพลาดในการดึงข้อมูล: ' + err.toString();
+    }
+  }
+
+  // Save API Key
+  document.getElementById('save-api-key-btn').addEventListener('click', async function() {
+    const keyInput = document.getElementById('settings-api-key');
+    const newKey = keyInput.value.trim();
+    
+    if (!newKey) {
+      notify('แจ้งเตือน', 'กรุณากรอก API Key ที่ต้องการบันทึก หรือกดปุ่มรีเซ็ตเพื่อกลับไปใช้ค่าเริ่มต้น', 'warning');
+      return;
+    }
+    
+    showLoader('กำลังบันทึก API Key ใหม่...');
+    try {
+      const res = await runBackend('saveGeminiApiKey', [newKey]);
+      hideLoader();
+      if (res.success) {
+        notify('บันทึกสำเร็จ', res.message, 'success');
+        loadAdminApiKey();
+      } else {
+        notify('ข้อผิดพลาด', res.error, 'error');
+      }
+    } catch (err) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    }
+  });
+
+  // Reset API Key to default
+  document.getElementById('reset-api-key-btn').addEventListener('click', async function() {
+    const confirmRes = await Swal.fire({
+      title: 'รีเซ็ตเป็น API Key เริ่มต้น?',
+      text: 'คุณต้องการรีเซ็ตกลับไปใช้ API Key ส่วนกลางของระบบหรือไม่',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยัน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d33'
+    });
+    
+    if (!confirmRes.isConfirmed) return;
+    
+    showLoader('กำลังรีเซ็ต API Key...');
+    try {
+      const res = await runBackend('saveGeminiApiKey', ['']); // empty string resets to default
+      hideLoader();
+      if (res.success) {
+        notify('รีเซ็ตสำเร็จ', res.message, 'success');
+        loadAdminApiKey();
+      } else {
+        notify('ข้อผิดพลาด', res.error, 'error');
+      }
+    } catch (err) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    }
+  });
+
+  // Toggle API Key visibility
+  document.getElementById('toggle-api-key-visibility').addEventListener('click', function() {
+    const keyInput = document.getElementById('settings-api-key');
+    const icon = document.getElementById('toggle-api-key-icon');
+    if (keyInput.style.webkitTextSecurity === 'none') {
+      keyInput.style.webkitTextSecurity = 'disc';
+      icon.classList.remove('fa-eye-slash');
+      icon.classList.add('fa-eye');
+    } else {
+      keyInput.style.webkitTextSecurity = 'none';
+      icon.classList.remove('fa-eye');
+      icon.classList.add('fa-eye-slash');
+    }
+  });
+
+  // --- Manage Question Bank Controller Logic ---
+  let manageQuestionsList = [];
+  let selectedDbQuestion = null;
+  let tempUploadedImageBase64 = null;
+  let tempUploadedSolutionBase64 = null;
+
+  window.initManageQuestionsTab = function() {
+    console.log("Manage Questions Tab Initialized");
+    const user = localStorage.getItem('onet_auth_user');
+    if (!user) return;
+    
+    document.getElementById('manage-questions-list').innerHTML = `
+      <div class="text-center py-5 text-secondary">
+        <i class="fa-solid fa-database fa-2x mb-2 text-muted"></i>
+        <p style="font-size: 0.85rem;">กรุณากรอกเงื่อนไขและกดปุ่มค้นหาข้อสอบ</p>
+      </div>
+    `;
+    document.getElementById('manage-results-count-badge').innerText = '0 ข้อ';
+    document.getElementById('manage-details-placeholder').classList.remove('d-none');
+    document.getElementById('manage-edit-form-container').classList.add('d-none');
+    document.getElementById('delete-set-btn').style.display = 'none';
+    selectedDbQuestion = null;
+  };
+
+  window.searchManageQuestions = async function() {
+    const grade = document.getElementById('manage-filter-grade').value;
+    const subject = document.getElementById('manage-filter-subject').value;
+    const year = document.getElementById('manage-filter-year').value;
+    const query = document.getElementById('manage-filter-query').value;
+
+    const listContainer = document.getElementById('manage-questions-list');
+    const deleteSetBtn = document.getElementById('delete-set-btn');
+    listContainer.innerHTML = `
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary spinner-border-sm mb-2" role="status"></div>
+        <div style="font-size: 0.85rem;" class="text-secondary">กำลังค้นหาข้อมูล...</div>
+      </div>
+    `;
+    deleteSetBtn.style.display = 'none';
+
+    try {
+      const res = await runBackend('searchQuestions', [{
+        grade: grade,
+        subject: subject,
+        year: year,
+        query: query,
+        bypassCache: true
+      }]);
+      if (res && res.success) {
+        manageQuestionsList = res.results || [];
+        deleteSetBtn.style.display = manageQuestionsList.length > 0 ? 'block' : 'none';
+      } else {
+        throw new Error(res ? res.error : 'ไม่สามารถค้นหาข้อมูลได้');
+      }
+      document.getElementById('manage-results-count-badge').innerText = `${manageQuestionsList.length} ข้อ`;
+
+      if (manageQuestionsList.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-5 text-secondary">
+            <i class="fa-solid fa-circle-exclamation fa-2x mb-2 text-warning"></i>
+            <p style="font-size: 0.85rem;">ไม่พบข้อสอบตามเงื่อนไขที่ระบุ</p>
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = '';
+      manageQuestionsList.forEach(q => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'list-group-item list-group-item-action border-start-0 border-end-0 py-2.5 px-3';
+        item.style.fontSize = '0.85rem';
+        item.style.transition = 'all 0.2s';
+        
+        const shortOcr = q.OCRText ? (q.OCRText.length > 50 ? q.OCRText.substring(0, 50) + '...' : q.OCRText) : 'ไม่มีข้อความคำถาม';
+        
+        item.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="badge bg-primary px-1.5" style="font-size: 0.7rem;">${q.Subject} (${q.Grade})</span>
+            <span class="text-muted fw-bold" style="font-size: 0.75rem;">ปี ${q.Year} ข้อ ${q.QuestionNumber}</span>
+          </div>
+          <div class="text-dark text-truncate fw-normal">${shortOcr}</div>
+          ${q.Topic ? `<div class="text-muted mt-1 text-truncate" style="font-size: 0.75rem;"><i class="fa-solid fa-book me-1"></i>${q.Topic}</div>` : ''}
+        `;
+        
+        item.addEventListener('click', () => {
+          Array.from(listContainer.querySelectorAll('.list-group-item')).forEach(el => el.classList.remove('active'));
+          item.classList.add('active');
+          selectManageQuestion(q.QuestionID);
+        });
+        
+        listContainer.appendChild(item);
+      });
+    } catch (err) {
+      listContainer.innerHTML = `
+        <div class="text-center py-5 text-danger">
+          <i class="fa-solid fa-triangle-exclamation fa-2x mb-2"></i>
+          <p style="font-size: 0.85rem;">เกิดข้อผิดพลาด: ${err.toString()}</p>
+        </div>
+      `;
+    }
+  };
+
+  window.deleteCurrentFilteredSet = async function() {
+    if (!manageQuestionsList || manageQuestionsList.length === 0) {
+      notify('แจ้งเตือน', 'ไม่มีข้อสอบในรายการที่จะทำการลบ', 'warning');
+      return;
+    }
+
+    const grade = document.getElementById('manage-filter-grade').value;
+    const subject = document.getElementById('manage-filter-subject').value;
+    const year = document.getElementById('manage-filter-year').value;
+    const query = document.getElementById('manage-filter-query').value;
+
+    let filterDesc = '';
+    if (grade) filterDesc += `ชั้น ${grade} `;
+    if (subject) filterDesc += `วิชา ${subject} `;
+    if (year) filterDesc += `ปี ${year} `;
+    if (query) filterDesc += `คำค้นหา "${query}"`;
+    if (!filterDesc) filterDesc = 'ทั้งหมดในคลัง';
+
+    const confirmRes = await Swal.fire({
+      title: 'ต้องการลบข้อสอบทั้งชุดจริงหรือไม่?',
+      html: `
+        <div class="text-start" style="font-size: 0.9rem;">
+          <p>คุณกำลังจะลบข้อสอบที่ค้นพบทั้งหมด <strong>${manageQuestionsList.length} ข้อ</strong></p>
+          <p class="text-danger fw-bold mb-1"><i class="fa-solid fa-circle-exclamation me-1"></i> เงื่อนไขสำคัญ:</p>
+          <ul class="ps-3 mb-3">
+            <li>รูปภาพคำถามข้อสอบเหล่านี้ใน <strong>Google Drive จะถูกลบออก</strong></li>
+            <li>หากข้อสอบข้อใด<strong>มีเฉลยละเอียดอยู่แล้ว</strong> ระบบจะ<strong>เก็บข้อมูลและรูปเฉลยเดิมไว้</strong> (เพื่อจับคู่กับข้อสอบใหม่ได้ทันที)</li>
+            <li>การลบนี้มีผลถาวร ไม่สามารถย้อนกลับได้</li>
+          </ul>
+          <p class="mb-0 text-muted">ตัวเลือกที่ระบุ: <strong>${filterDesc.trim()}</strong></p>
+        </div>
+      `,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยัน ลบข้อสอบทั้งชุด',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#dc3545',
+      cancelButtonColor: '#6c757d'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    showLoader(`กำลังดำเนินการลบข้อสอบทั้งชุด (${manageQuestionsList.length} ข้อ)...`);
+    try {
+      const res = await runBackend('deleteQuestionSet', [{
+        grade: grade,
+        subject: subject,
+        year: year,
+        query: query
+      }]);
+      hideLoader();
+      if (res && res.success) {
+        notify('ลบสำเร็จ', res.message || 'ลบข้อสอบทั้งชุดเรียบร้อยแล้ว', 'success');
+        
+        // Reset details panel if active
+        document.getElementById('manage-details-placeholder').classList.remove('d-none');
+        document.getElementById('manage-edit-form-container').classList.add('d-none');
+        selectedDbQuestion = null;
+        
+        // Refresh the search list
+        searchManageQuestions();
+      } else {
+        notify('ข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถลบชุดข้อสอบได้', 'error');
+      }
+    } catch (err) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    }
+  };
+
+  window.handleNewQuestionImageSelected = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    // Check file size (e.g. limit to 10MB to be safe with base64)
+    if (file.size > 10 * 1024 * 1024) {
+      notify('ขนาดไฟล์ใหญ่เกินไป', 'กรุณาเลือกไฟล์ภาพที่มีขนาดไม่เกิน 10MB', 'warning');
+      input.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      tempUploadedImageBase64 = e.target.result;
+      document.getElementById('db-edit-q-preview').src = tempUploadedImageBase64;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.handleNewSolutionImageSelected = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    if (file.size > 10 * 1024 * 1024) {
+      notify('ขนาดไฟล์ใหญ่เกินไป', 'กรุณาเลือกไฟล์ภาพที่มีขนาดไม่เกิน 10MB', 'warning');
+      input.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      tempUploadedSolutionBase64 = e.target.result.split(',')[1] || e.target.result;
+      document.getElementById('db-edit-sol-preview').src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.selectManageQuestion = function(qId) {
+    const q = manageQuestionsList.find(item => item.QuestionID === qId);
+    if (!q) return;
+
+    selectedDbQuestion = q;
+    tempUploadedImageBase64 = null;
+    const fileInput = document.getElementById('db-edit-q-image-input');
+    if (fileInput) fileInput.value = '';
+    
+    document.getElementById('manage-details-placeholder').classList.add('d-none');
+    document.getElementById('manage-edit-form-container').classList.remove('d-none');
+
+    // Populate fields
+    document.getElementById('db-edit-q-id').value = q.QuestionID;
+    document.getElementById('db-edit-q-grade').value = q.Grade || 'ป.6';
+    document.getElementById('db-edit-q-subject').value = q.Subject || 'คณิตศาสตร์';
+    document.getElementById('db-edit-q-year').value = q.Year || '';
+    document.getElementById('db-edit-q-number').value = q.QuestionNumber || '';
+    document.getElementById('db-edit-q-ocr').value = q.OCRText || '';
+    document.getElementById('db-edit-q-choiceA').value = q.ChoiceA || '';
+    document.getElementById('db-edit-q-choiceB').value = q.ChoiceB || '';
+    document.getElementById('db-edit-q-choiceC').value = q.ChoiceC || '';
+    document.getElementById('db-edit-q-choiceD').value = q.ChoiceD || '';
+    document.getElementById('db-edit-q-answer').value = q.Answer || 'A';
+    document.getElementById('db-edit-q-difficulty').value = q.Difficulty || 'Medium';
+    document.getElementById('db-edit-q-bloom').value = q.Bloom || 'Understanding';
+    document.getElementById('db-edit-q-topic').value = q.Topic || '';
+    document.getElementById('db-edit-q-standard').value = q.LearningStandard || '';
+    document.getElementById('db-edit-q-indicator').value = q.Indicator || '';
+    document.getElementById('db-edit-q-detailed-solution').value = q.DetailedSolution || '';
+    document.getElementById('db-edit-q-solution-image').value = q.SolutionImage || '';
+
+    // Populate Blueprint 2569 smart picker dropdown
+    populateBlueprintPicker(q.Grade || 'ป.6', q.Subject || 'คณิตศาสตร์', q.LearningStandard, q.Indicator);
+
+    // Bind onchange on Grade & Subject in edit form to refresh Blueprint picker
+    document.getElementById('db-edit-q-grade').onchange = function() {
+      populateBlueprintPicker(this.value, document.getElementById('db-edit-q-subject').value);
+    };
+    document.getElementById('db-edit-q-subject').onchange = function() {
+      populateBlueprintPicker(document.getElementById('db-edit-q-grade').value, this.value);
+    };
+
+    tempUploadedImageBase64 = null;
+    tempUploadedSolutionBase64 = null;
+    
+    // Preview crop image
+    const previewImg = document.getElementById('db-edit-q-preview');
+    if (q.QuestionImage && q.QuestionImage !== 'undefined' && q.QuestionImage !== 'null') {
+      previewImg.src = 'https://lh3.googleusercontent.com/d/' + q.QuestionImage;
+    } else {
+      previewImg.src = 'https://placehold.co/400x200?text=No+Image';
+    }
+
+    // Preview solution image
+    const previewSolImg = document.getElementById('db-edit-sol-preview');
+    if (q.SolutionImage && q.SolutionImage !== 'undefined' && q.SolutionImage !== 'null') {
+      previewSolImg.src = 'https://lh3.googleusercontent.com/d/' + q.SolutionImage;
+    } else {
+      previewSolImg.src = 'https://placehold.co/400x200?text=No+Image';
+    }
+  };
+
+  /**
+   * Populates the Blueprint 2569 Standard & Indicator picker dropdown.
+   */
+  async function populateBlueprintPicker(grade, subject, currentStd, currentInd) {
+    const picker = document.getElementById('db-edit-q-bp-picker');
+    if (!picker) return;
+    
+    picker.innerHTML = '<option value="">-- กำลังโหลดตัวชี้วัด Blueprint 2569... --</option>';
+
+    try {
+      const res = await runBackend('getBlueprintIndicatorList', [grade, subject]);
+      if (res && res.success && res.indicators && res.indicators.length > 0) {
+        picker.innerHTML = '<option value="">-- เลือกตัวชี้วัดจาก Blueprint 2569 --</option>';
+        
+        const cleanCurrentStd = String(currentStd || '').replace(/\s+/g, '').toLowerCase();
+        const cleanCurrentInd = String(currentInd || '').replace(/\s+/g, '').toLowerCase();
+
+        res.indicators.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = `${item.standard}|${item.indicator}|${item.topic || ''}`;
+          opt.innerText = `[${item.standard} ${item.indicator}] ${item.desc} (${item.strandName})`;
+          
+          const optStdClean = item.standard.replace(/\s+/g, '').toLowerCase();
+          const optIndClean = item.indicator.replace(/\s+/g, '').toLowerCase();
+
+          if (cleanCurrentInd === optIndClean && (cleanCurrentStd === optStdClean || cleanCurrentStd === '')) {
+            opt.selected = true;
+          }
+          picker.appendChild(opt);
+        });
+      } else {
+        picker.innerHTML = '<option value="">-- ไม่พบรายการตัวชี้วัดในวิชานี้ --</option>';
+      }
+    } catch (e) {
+      picker.innerHTML = '<option value="">-- ไม่สามารถโหลดตัวชี้วัดได้ --</option>';
+    }
+  }
+
+  /**
+   * Applies the selected Blueprint option to Standard, Indicator, and Topic inputs.
+   */
+  window.applyBlueprintPickerToInputs = function(selectEl) {
+    if (!selectEl || !selectEl.value) return;
+    const parts = selectEl.value.split('|');
+    if (parts.length >= 2) {
+      document.getElementById('db-edit-q-standard').value = parts[0];
+      document.getElementById('db-edit-q-indicator').value = parts[1];
+      if (parts[2] && !document.getElementById('db-edit-q-topic').value) {
+        document.getElementById('db-edit-q-topic').value = parts[2];
+      }
+      notify('เลือกตัวชี้วัดสำเร็จ', `กำหนดเป็นมาตรฐาน ${parts[0]} ตัวชี้วัด ${parts[1]}`, 'info');
+    }
+  };
+
+  /**
+   * Single Question AI Re-alignment against Blueprint 2569.
+   */
+  window.realignCurrentQuestionWithAI = async function() {
+    const qId = document.getElementById('db-edit-q-id').value;
+    const btn = document.getElementById('btn-ai-realign-single');
+
+    const currentDraft = {
+      QuestionID: qId,
+      Grade: document.getElementById('db-edit-q-grade').value,
+      Subject: document.getElementById('db-edit-q-subject').value,
+      Year: document.getElementById('db-edit-q-year').value,
+      QuestionNumber: document.getElementById('db-edit-q-number').value,
+      OCRText: document.getElementById('db-edit-q-ocr').value,
+      ChoiceA: document.getElementById('db-edit-q-choiceA').value,
+      ChoiceB: document.getElementById('db-edit-q-choiceB').value,
+      ChoiceC: document.getElementById('db-edit-q-choiceC').value,
+      ChoiceD: document.getElementById('db-edit-q-choiceD').value,
+      DetailedSolution: document.getElementById('db-edit-q-detailed-solution').value,
+      QuestionImage: (selectedDbQuestion && selectedDbQuestion.QuestionImage) ? selectedDbQuestion.QuestionImage : ''
+    };
+
+    if (!currentDraft.OCRText && !currentDraft.QuestionImage && !tempUploadedImageBase64) {
+      notify('แจ้งเตือน', 'กรุณาระบุข้อความคำถาม หรือเลือกข้อสอบที่มีรูปภาพก่อนสั่งให้ AI วิเคราะห์ตัวชี้วัด', 'warning');
+      return;
+    }
+
+    const originalBtnHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> AI กำลังวิเคราะห์ตาม Blueprint 2569...';
+
+    try {
+      const res = await runBackend('realignSingleQuestionWithAI', [qId, currentDraft]);
+      if (res && res.success && res.realigned) {
+        const r = res.realigned;
+        if (r.learningStandard) document.getElementById('db-edit-q-standard').value = r.learningStandard;
+        if (r.indicator) document.getElementById('db-edit-q-indicator').value = r.indicator;
+        if (r.topic) document.getElementById('db-edit-q-topic').value = r.topic;
+        if (r.difficulty) document.getElementById('db-edit-q-difficulty').value = r.difficulty;
+        if (r.bloom) document.getElementById('db-edit-q-bloom').value = r.bloom;
+
+        // Re-sync picker dropdown
+        populateBlueprintPicker(currentDraft.Grade, currentDraft.Subject, r.learningStandard, r.indicator);
+
+        Swal.fire({
+          title: 'ปรับปรุงตัวชี้วัดสำเร็จ!',
+          html: `
+            <div class="text-start">
+              <p class="mb-1"><strong>มาตรฐาน:</strong> <span class="badge bg-primary">${r.learningStandard}</span></p>
+              <p class="mb-1"><strong>ตัวชี้วัด:</strong> <span class="badge bg-info text-dark">${r.indicator}</span></p>
+              <p class="mb-1"><strong>สาระแกนกลาง:</strong> ${r.topic || '-'}</p>
+              <p class="mb-0 small text-muted mt-2"><strong>เหตุผลประกอบ:</strong> ${r.alignmentReason || 'สอดคล้องกับผังสร้างข้อสอบ Test Blueprint 2569'}</p>
+            </div>
+          `,
+          icon: 'success',
+          confirmButtonColor: '#198754'
+        });
+      } else {
+        throw new Error((res && res.error) ? res.error : 'AI ไม่สามารถวิเคราะห์ตัวชี้วัดได้');
+      }
+    } catch (err) {
+      console.error(err);
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalBtnHtml;
+    }
+  };
+
+  /**
+   * Opens the Batch Re-align & Audit Modal.
+   */
+  window.openBatchRealignModal = function() {
+    const modalEl = document.getElementById('batchRealignModal');
+    if (modalEl && modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    if (modalEl) {
+      const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalInstance.show();
+      runAuditHealthCheck();
+    }
+  };
+
+  /**
+   * Runs Audit Health Check comparing all DB questions against Blueprint 2569.
+   */
+  window.runAuditHealthCheck = async function() {
+    document.getElementById('audit-total-q').innerText = 'กำลังตรวจ...';
+    document.getElementById('audit-matched-q').innerText = 'กำลังตรวจ...';
+    document.getElementById('audit-unmatched-q').innerText = 'กำลังตรวจ...';
+    document.getElementById('audit-percent').innerText = '...';
+
+    try {
+      const res = await runBackend('getBlueprintAuditSummary');
+      if (res && res.success && res.summary) {
+        const s = res.summary;
+        document.getElementById('audit-total-q').innerText = `${s.totalQuestions} ข้อ`;
+        document.getElementById('audit-matched-q').innerText = `${s.matchedCount} ข้อ`;
+        document.getElementById('audit-unmatched-q').innerText = `${s.unmatchedCount} ข้อ`;
+        document.getElementById('audit-percent').innerText = `${s.matchPercentage}%`;
+      }
+    } catch (e) {
+      console.error("Audit health check failed: " + e.toString());
+    }
+  };
+
+  /**
+   * Executes AI Batch Re-alignment.
+   */
+  window.executeBatchRealign = async function() {
+    const grade = document.getElementById('batch-realign-grade').value;
+    const subject = document.getElementById('batch-realign-subject').value;
+    const year = document.getElementById('batch-realign-year').value;
+    const batchSize = parseInt(document.getElementById('batch-realign-size').value) || 20;
+    const onlyUnmatched = document.getElementById('batch-only-unmatched').checked;
+
+    const btn = document.getElementById('btn-start-batch-realign');
+    const progContainer = document.getElementById('batch-realign-progress-container');
+    const progBar = document.getElementById('batch-realign-progressbar');
+    const statusText = document.getElementById('batch-realign-status-text');
+    const tbody = document.getElementById('batch-realign-results-tbody');
+
+    const criteria = {
+      grade: grade,
+      subject: subject,
+      year: year,
+      onlyUnmatched: onlyUnmatched
+    };
+
+    const confirmRes = await Swal.fire({
+      title: 'ยืนยันเริ่ม AI Batch Re-align?',
+      text: `ระบบจะวิเคราะห์และปรับปรุงตัวชี้วัดข้อสอบชุดละ ${batchSize} ข้อ ให้ตรงกับผัง Test Blueprint 2569 อัตโนมัติ`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'เริ่มดำเนินการ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#0d6efd'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    btn.disabled = true;
+    progContainer.classList.remove('d-none');
+    progBar.style.width = '20%';
+    progBar.innerText = 'กำลังส่งข้อมูลให้ Gemini AI...';
+    statusText.innerText = 'กำลังวิเคราะห์ข้อสอบและจับคู่ตัวชี้วัด Blueprint 2569...';
+
+    try {
+      const res = await runBackend('batchRealignQuestionsWithAI', [criteria, batchSize]);
+      progBar.style.width = '100%';
+      progBar.innerText = 'เสร็จสมบูรณ์';
+
+      if (res && res.success) {
+        statusText.innerText = `ประมวลผลสำเร็จ ${res.totalProcessed} ข้อ (อัปเดตข้อมูลแล้ว ${res.updatedCount} ข้อ จากที่ตรงเงื่อนไขทั้งหมด ${res.totalEligible} ข้อ)`;
+        
+        let html = '';
+        if (res.results && res.results.length > 0) {
+          res.results.forEach(r => {
+            if (r.status === 'success') {
+              html += `
+                <tr class="table-success">
+                  <td class="fw-bold">${escapeHtml(r.questionId)}</td>
+                  <td><span class="badge bg-secondary">${escapeHtml(r.oldStd || '-')} ${escapeHtml(r.oldInd || '-')}</span></td>
+                  <td><span class="badge bg-primary">${escapeHtml(r.newStd)}</span> <span class="badge bg-info text-dark">${escapeHtml(r.newInd)}</span></td>
+                  <td class="small text-truncate" style="max-width: 200px;">${escapeHtml(r.topic || '-')}</td>
+                  <td class="text-center"><span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>อัปเดตแล้ว</span></td>
+                </tr>
+              `;
+            } else {
+              html += `
+                <tr class="table-danger">
+                  <td class="fw-bold">${escapeHtml(r.questionId)}</td>
+                  <td colspan="3" class="text-danger small">${escapeHtml(r.error || 'ข้อผิดพลาดในการประมวลผล')}</td>
+                  <td class="text-center"><span class="badge bg-danger">ล้มเหลว</span></td>
+                </tr>
+              `;
+            }
+          });
+        } else {
+          html = '<tr><td colspan="5" class="text-center py-4 text-muted">ไม่พบข้อสอบที่ต้องปรับปรุงในเงื่อนไขนี้</td></tr>';
+        }
+
+        tbody.innerHTML = html;
+        runAuditHealthCheck();
+        notify('Batch Re-align สำเร็จ', `ปรับปรุงตัวชี้วัดเรียบร้อยแล้ว ${res.updatedCount} ข้อ`, 'success');
+      } else {
+        throw new Error((res && res.error) ? res.error : 'การประมวลผลล้มเหลว');
+      }
+    } catch (err) {
+      console.error(err);
+      statusText.innerText = 'เกิดข้อผิดพลาด: ' + err.toString();
+      notify('ข้อผิดพลาด', err.toString(), 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  window.generateAISolutionForCurrentQuestion = async function() {
+    const qId = document.getElementById('db-edit-q-id').value;
+    const btn = document.getElementById('btn-ai-generate-sol');
+    
+    // Gather current form data
+    const currentDraft = {
+      QuestionID: qId,
+      Grade: document.getElementById('db-edit-q-grade').value,
+      Subject: document.getElementById('db-edit-q-subject').value,
+      Year: document.getElementById('db-edit-q-year').value,
+      QuestionNumber: document.getElementById('db-edit-q-number').value,
+      OCRText: document.getElementById('db-edit-q-ocr').value,
+      ChoiceA: document.getElementById('db-edit-q-choiceA').value,
+      ChoiceB: document.getElementById('db-edit-q-choiceB').value,
+      ChoiceC: document.getElementById('db-edit-q-choiceC').value,
+      ChoiceD: document.getElementById('db-edit-q-choiceD').value,
+      QuestionImage: (selectedDbQuestion && selectedDbQuestion.QuestionImage) ? selectedDbQuestion.QuestionImage : ''
+    };
+
+    if (!currentDraft.OCRText && !currentDraft.QuestionImage && !tempUploadedImageBase64) {
+      notify('แจ้งเตือน', 'กรุณาระบุข้อความคำถาม หรือเลือกข้อสอบที่มีรูปภาพก่อนสั่งให้ AI สร้างเฉลย', 'warning');
+      return;
+    }
+
+    const originalBtnHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังวิเคราะห์และแก้โจทย์ด้วย Gemini...';
+
+    try {
+      const res = await runBackend('generateAISolutionPreview', [currentDraft, tempUploadedImageBase64 || null]);
+
+      if (res && res.success && res.data) {
+        const d = res.data;
+        // Populate form fields
+        if (d.detailedSolution) {
+          document.getElementById('db-edit-q-detailed-solution').value = d.detailedSolution;
+        }
+        if (d.answer) {
+          const ans = String(d.answer).trim().toUpperCase();
+          document.getElementById('db-edit-q-answer').value = ans;
+        }
+        if (d.topic) {
+          document.getElementById('db-edit-q-topic').value = d.topic;
+        }
+        if (d.learningStandard) {
+          document.getElementById('db-edit-q-standard').value = d.learningStandard;
+        }
+        if (d.indicator) {
+          document.getElementById('db-edit-q-indicator').value = d.indicator;
+        }
+        if (d.difficulty) {
+          document.getElementById('db-edit-q-difficulty').value = d.difficulty;
+        }
+        if (d.bloom) {
+          document.getElementById('db-edit-q-bloom').value = d.bloom;
+        }
+
+        notify('สร้างเฉลยสำเร็จ', `Gemini วิเคราะห์เฉลยข้อนี้แล้ว (คำตอบ: ข้อ ${d.answer}) และกรอกวิธีทำให้อัตโนมัติ`, 'success');
+      } else {
+        throw new Error((res && res.error) ? res.error : 'ไม่สามารถสร้างเฉลยด้วย AI ได้');
+      }
+    } catch (err) {
+      console.error(err);
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalBtnHtml;
+    }
+  };
+
+  window.saveQuestionChanges = async function() {
+    const qId = document.getElementById('db-edit-q-id').value;
+    if (!qId) return;
+
+    const user = localStorage.getItem('onet_auth_user');
+    const pass = localStorage.getItem('onet_auth_pass');
+
+    const updateFields = {
+      Grade: document.getElementById('db-edit-q-grade').value,
+      Subject: document.getElementById('db-edit-q-subject').value,
+      Year: parseInt(document.getElementById('db-edit-q-year').value) || 0,
+      QuestionNumber: document.getElementById('db-edit-q-number').value.trim() || '0',
+      OCRText: document.getElementById('db-edit-q-ocr').value,
+      ChoiceA: document.getElementById('db-edit-q-choiceA').value,
+      ChoiceB: document.getElementById('db-edit-q-choiceB').value,
+      ChoiceC: document.getElementById('db-edit-q-choiceC').value,
+      ChoiceD: document.getElementById('db-edit-q-choiceD').value,
+      Answer: document.getElementById('db-edit-q-answer').value,
+      Difficulty: document.getElementById('db-edit-q-difficulty').value,
+      Bloom: document.getElementById('db-edit-q-bloom').value,
+      Topic: document.getElementById('db-edit-q-topic').value,
+      LearningStandard: document.getElementById('db-edit-q-standard').value,
+      Indicator: document.getElementById('db-edit-q-indicator').value,
+      DetailedSolution: document.getElementById('db-edit-q-detailed-solution').value,
+      SolutionImage: document.getElementById('db-edit-q-solution-image').value
+    };
+
+    try {
+      if (tempUploadedImageBase64) {
+        showLoader('กำลังอัปโหลดและประมวลผลรูปภาพข้อสอบใหม่...');
+        const uploadRes = await runBackend('uploadQuestionImage', [qId, tempUploadedImageBase64]);
+        if (uploadRes && uploadRes.success) {
+          updateFields.QuestionImage = uploadRes.fileId;
+        } else {
+          throw new Error(uploadRes ? uploadRes.error : 'อัปโหลดรูปภาพข้อสอบใหม่ล้มเหลว');
+        }
+      }
+
+      if (tempUploadedSolutionBase64) {
+        showLoader('กำลังอัปโหลดและประมวลผลรูปภาพเฉลยใหม่...');
+        const uploadRes = await runBackend('uploadSolutionImage', [qId, tempUploadedSolutionBase64]);
+        if (uploadRes && uploadRes.success) {
+          updateFields.SolutionImage = uploadRes.fileId;
+        } else {
+          throw new Error(uploadRes ? uploadRes.error : 'อัปโหลดรูปภาพเฉลยล้มเหลว');
+        }
+      }
+
+      showLoader('กำลังบันทึกข้อมูลการเปลี่ยนแปลง...');
+      const res = await runBackend('updateQuestionDetails', [qId, updateFields]);
+      hideLoader();
+      if (res && res.success) {
+        notify('บันทึกสำเร็จ', 'อัปเดตข้อมูลข้อสอบในคลังเรียบร้อยแล้ว', 'success');
+        tempUploadedImageBase64 = null;
+        tempUploadedSolutionBase64 = null;
+        searchManageQuestions();
+      } else {
+        notify('ข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถบันทึกข้อมูลได้', 'error');
+      }
+    } catch (err) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    }
+  };
+
+  window.deleteQuestionFromDb = async function() {
+    const qId = document.getElementById('db-edit-q-id').value;
+    if (!qId) return;
+
+    const confirmRes = await Swal.fire({
+      title: 'ลบข้อสอบออกจากคลัง?',
+      text: 'คุณต้องการลบข้อสอบข้อนี้ถาวรออกจากฐานข้อมูลจริงหรือไม่ การกระทำนี้ไม่สามารถย้อนกลับได้',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันการลบ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#d33'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    const user = localStorage.getItem('onet_auth_user');
+    const pass = localStorage.getItem('onet_auth_pass');
+
+    showLoader('กำลังลบข้อสอบ...');
+    try {
+      const res = await runBackend('deleteQuestionFromBank', [qId]);
+      hideLoader();
+      if (res && res.success) {
+        notify('ลบข้อมูลสำเร็จ', 'ลบข้อสอบออกจากฐานข้อมูลเรียบร้อยแล้ว', 'success');
+        
+        document.getElementById('manage-details-placeholder').classList.remove('d-none');
+        document.getElementById('manage-edit-form-container').classList.add('d-none');
+        selectedDbQuestion = null;
+        
+        searchManageQuestions();
+      } else {
+        notify('ข้อผิดพลาด', (res && res.error) ? res.error : 'ไม่สามารถลบข้อสอบได้', 'error');
+      }
+    } catch (err) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+    }
+  };
+
+  /* =====================================================================
+     ANALYTICS TAB
+     ===================================================================== */
+
+  window.initAnalyticsTab = async function() {
+    const user = localStorage.getItem('onet_auth_user');
+    const pass = localStorage.getItem('onet_auth_pass');
+    const container = document.getElementById('analytics-content');
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-3 text-muted">กำลังโหลดข้อมูลสถิติ...</p>
+      </div>`;
+
+    try {
+      const res = await runBackend('getActivityLog', [30]);
+      if (!res || !res.success) {
+        container.innerHTML = `<div class="alert alert-danger">ไม่สามารถโหลดสถิติได้: ${res ? res.error : 'Unknown error'}</div>`;
+        return;
+      }
+
+      const entries = res.entries || [];
+      const usersList = res.users || [];
+      const schoolsList = res.schools || [];
+      const today = new Date().toISOString().slice(0, 10);
+
+      // Compute stats
+      const todayEntries = entries.filter(e => String(e.Timestamp).startsWith(today));
+      const countByAction = (list, action) => list.filter(e => e.Action === action).length;
+
+      const statsToday = {
+        LOGIN: countByAction(todayEntries, 'LOGIN'),
+        SEARCH: countByAction(todayEntries, 'SEARCH'),
+        EXPORT_PDF: countByAction(todayEntries, 'EXPORT_PDF')
+      };
+      const stats30 = {
+        LOGIN: countByAction(entries, 'LOGIN'),
+        SEARCH: countByAction(entries, 'SEARCH'),
+        EXPORT_PDF: countByAction(entries, 'EXPORT_PDF')
+      };
+
+      // Map school to cluster
+      const schoolToCluster = {};
+      const allClusters = new Set();
+      schoolsList.forEach(function(s) {
+        if (s.school && s.cluster) {
+          const schoolName = String(s.school).trim();
+          const clusterName = String(s.cluster).trim();
+          schoolToCluster[schoolName] = clusterName;
+          allClusters.add(clusterName);
+        }
+      });
+
+      // Helper to determine cluster from workplace and position
+      const getUserCluster = function(workplace, position) {
+        if (!workplace) return 'อื่นๆ / ผู้ใช้ภายนอก';
+        const wp = String(workplace).trim();
+        
+        if (position === 'ศึกษานิเทศก์') {
+          for (let cluster of allClusters) {
+            if (wp.indexOf(cluster) !== -1) return cluster;
+          }
+          const match = wp.match(/\(([^)]+)\)/);
+          if (match && match[1]) return match[1].trim();
+          return wp;
+        }
+
+        if (schoolToCluster[wp]) return schoolToCluster[wp];
+        if (allClusters.has(wp)) return wp;
+
+        for (let cluster of allClusters) {
+          if (wp.indexOf(cluster) !== -1) return cluster;
+        }
+        return 'อื่นๆ / ผู้ใช้ภายนอก';
+      };
+
+      // Map username to cluster
+      const userClusterMap = {};
+      const clusterStats = {};
+
+      allClusters.forEach(function(cluster) {
+        clusterStats[cluster] = { name: cluster, userCount: 0, login: 0, search: 0, export: 0, total: 0 };
+      });
+      clusterStats['อื่นๆ / ผู้ใช้ภายนอก'] = { name: 'อื่นๆ / ผู้ใช้ภายนอก', userCount: 0, login: 0, search: 0, export: 0, total: 0 };
+
+      usersList.forEach(function(u) {
+        const cluster = getUserCluster(u.Workplace, u.Position);
+        userClusterMap[u.Username] = cluster;
+        if (!clusterStats[cluster]) {
+          clusterStats[cluster] = { name: cluster, userCount: 0, login: 0, search: 0, export: 0, total: 0 };
+        }
+        clusterStats[cluster].userCount++;
+      });
+
+      entries.forEach(function(e) {
+        const cluster = userClusterMap[e.Username] || getUserCluster(e.Username, '');
+        if (!clusterStats[cluster]) {
+          clusterStats[cluster] = { name: cluster, userCount: 0, login: 0, search: 0, export: 0, total: 0 };
+        }
+        clusterStats[cluster].total++;
+        if (e.Action === 'LOGIN') {
+          clusterStats[cluster].login++;
+        } else if (e.Action === 'SEARCH') {
+          clusterStats[cluster].search++;
+        } else if (e.Action === 'EXPORT_PDF') {
+          clusterStats[cluster].export++;
+        }
+      });
+
+      const clusterList = Object.values(clusterStats).sort(function(a, b) {
+        if (b.total !== a.total) return b.total - a.total;
+        return a.name.localeCompare(b.name, 'th');
+      });
+
+      const actionBadge = (a) => ({
+        'LOGIN': '<span class="badge bg-success">LOGIN</span>',
+        'LOGOUT': '<span class="badge bg-secondary">LOGOUT</span>',
+        'SEARCH': '<span class="badge bg-info text-dark">SEARCH</span>',
+        'EXPORT_PDF': '<span class="badge bg-primary">EXPORT PDF</span>',
+        'IMPORT_PDF': '<span class="badge bg-warning text-dark">IMPORT PDF</span>',
+        'DELETE_SET': '<span class="badge bg-danger">DELETE</span>',
+        'DELETE_QUESTION': '<span class="badge bg-danger">DELETE Q</span>',
+      }[a] || `<span class="badge bg-light text-dark">${a}</span>`);
+
+      let quotaHtml = '';
+      if (res.driveQuota || (res.emailQuota !== null && res.emailQuota !== undefined)) {
+        quotaHtml += '<div class="row g-3 mb-4">';
+        if (res.driveQuota) {
+          const usedMB = (res.driveQuota.used / 1024 / 1024).toFixed(1);
+          const limitMB = (res.driveQuota.limit / 1024 / 1024).toFixed(1);
+          const pct = res.driveQuota.limit > 0 ? ((res.driveQuota.used / res.driveQuota.limit) * 100).toFixed(1) : 0;
+          const colorClass = (res.driveQuota.used / res.driveQuota.limit) > 0.8 ? 'bg-danger' : 'bg-primary';
+          quotaHtml += `
+          <div class="col-12 col-md-6">
+            <div class="card glass-card p-3 border-0" style="background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(168,85,247,0.1) 100%); border-radius: 12px;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-dark fw-bold" style="font-size: 0.95rem;"><i class="fa-brands fa-google-drive me-2 text-primary" style="font-size: 1.1rem;"></i>โควต้าพื้นที่ Google Drive</span>
+                <span class="badge bg-primary text-white rounded-pill px-3 py-2 shadow-sm">${usedMB} MB / ${limitMB} MB</span>
+              </div>
+              <div class="progress mt-3 bg-white" style="height: 10px; border-radius: 50rem; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);">
+                <div class="progress-bar ${colorClass}" role="progressbar" style="width: ${pct}%; border-radius: 50rem;"></div>
+              </div>
+            </div>
+          </div>`;
+        }
+        if (res.emailQuota !== null && res.emailQuota !== undefined) {
+          quotaHtml += `
+          <div class="col-12 col-md-6">
+            <div class="card glass-card p-3 border-0" style="background: linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(239,68,68,0.1) 100%); border-radius: 12px;">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-dark fw-bold" style="font-size: 0.95rem;"><i class="fa-solid fa-envelope me-2 text-warning" style="font-size: 1.1rem;"></i>โควต้าอีเมลประจำวัน (สถานะบัญชี)</span>
+                <span class="badge bg-warning text-dark rounded-pill px-3 py-2 shadow-sm">เหลือ ${res.emailQuota} สิทธิ์</span>
+              </div>
+              <div class="progress mt-3 bg-white" style="height: 10px; border-radius: 50rem; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);">
+                <div class="progress-bar bg-warning" role="progressbar" style="width: 100%; border-radius: 50rem;"></div>
+              </div>
+            </div>
+          </div>`;
+        }
+        quotaHtml += '</div>';
+      }
+
+      container.innerHTML = `
+        ${quotaHtml}
+        <!-- Stat cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="card glass-card text-center p-3">
+              <div class="fs-1 fw-bold text-success">${statsToday.LOGIN}</div>
+              <small class="text-muted">ล็อกอินวันนี้</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card glass-card text-center p-3">
+              <div class="fs-1 fw-bold text-info">${statsToday.SEARCH}</div>
+              <small class="text-muted">ค้นหาวันนี้</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card glass-card text-center p-3">
+              <div class="fs-1 fw-bold text-primary">${statsToday.EXPORT_PDF}</div>
+              <small class="text-muted">ส่งออก PDF วันนี้</small>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card glass-card text-center p-3">
+              <div class="fs-1 fw-bold text-warning">${entries.length}</div>
+              <small class="text-muted">กิจกรรมทั้งหมด 30 วัน</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-stats & Export -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <span class="badge bg-success me-1">${stats30.LOGIN} login</span>
+            <span class="badge bg-info me-1">${stats30.SEARCH} search</span>
+            <span class="badge bg-primary">${stats30.EXPORT_PDF} export</span>
+            <span class="text-muted small ms-2">(30 วันที่ผ่านมา)</span>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" onclick="exportAnalyticsCSV()">
+            <i class="fa-solid fa-download me-1"></i>ดาวน์โหลด CSV
+          </button>
+        </div>
+
+        <!-- Grid of School Group Stats and Recent Logs -->
+        <div class="row g-4">
+          <!-- Column 1: Stats by School Group -->
+          <div class="col-lg-6">
+            <div class="card glass-card h-100">
+              <div class="card-header bg-transparent border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-school text-primary me-2"></i>สถิติแยกตามกลุ่มโรงเรียน</h5>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive" style="max-height:450px;overflow-y:auto;">
+                  <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="sticky-top" style="background:rgba(99,102,241,0.1);">
+                      <tr>
+                        <th class="ps-3 py-2">กลุ่มโรงเรียน</th>
+                        <th class="text-center py-2">จำนวนครู</th>
+                        <th class="text-center py-2">เข้าใช้</th>
+                        <th class="text-center py-2">ค้นหา</th>
+                        <th class="text-center py-2">ส่งออก</th>
+                        <th class="text-center pe-3 py-2">รวมกิจกรรม</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${clusterList.map(c => `
+                        <tr>
+                          <td class="ps-3 py-2 fw-bold text-dark small">${escHtml(c.name)}</td>
+                          <td class="text-center py-2"><span class="badge bg-secondary">${c.userCount}</span></td>
+                          <td class="text-center py-2 text-success small">${c.login}</td>
+                          <td class="text-center py-2 text-info small">${c.search}</td>
+                          <td class="text-center py-2 text-primary small">${c.export}</td>
+                          <td class="text-center pe-3 py-2 fw-bold text-dark small">${c.total}</td>
+                        </tr>`).join('')
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Recent Activity Logs -->
+          <div class="col-lg-6">
+            <div class="card glass-card h-100">
+              <div class="card-header bg-transparent border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left text-success me-2"></i>บันทึกกิจกรรมล่าสุด</h5>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive" style="max-height:450px;overflow-y:auto;">
+                  <table class="table table-sm table-hover mb-0" id="analytics-table">
+                    <thead class="sticky-top" style="background:rgba(99,102,241,0.1);">
+                      <tr>
+                        <th class="ps-3 py-2">วันที่-เวลา</th>
+                        <th class="py-2">ผู้ใช้</th>
+                        <th class="py-2">กิจกรรม</th>
+                        <th class="pe-3 py-2">รายละเอียด</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${entries.length === 0
+                        ? '<tr><td colspan="4" class="text-center text-muted py-4">ยังไม่มีข้อมูล log</td></tr>'
+                        : entries.map(e => {
+                            const userCluster = userClusterMap[e.Username] || 'อื่นๆ';
+                            return `
+                              <tr>
+                                <td class="text-nowrap small ps-3 py-2">${String(e.Timestamp).replace('T',' ')}</td>
+                                <td class="py-2"><strong title="กลุ่ม: ${escHtml(userCluster)}">${escHtml(String(e.Username))}</strong></td>
+                                <td class="py-2">${actionBadge(e.Action)}</td>
+                                <td class="small text-muted pe-3 py-2" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(String(e.Detail))}">${escHtml(String(e.Detail || ''))}</td>
+                              </tr>`;
+                          }).join('')
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      // Store entries for CSV export
+      window._analyticsData = entries;
+
+    } catch (err) {
+      container.innerHTML = `<div class="alert alert-danger">เกิดข้อผิดพลาด: ${err.toString()}</div>`;
+    }
+  };
+
+  window.exportAnalyticsCSV = function() {
+    const data = window._analyticsData || [];
+    if (data.length === 0) { notify('ไม่มีข้อมูล', 'ยังไม่มี log ให้ดาวน์โหลด', 'warning'); return; }
+    const header = 'Timestamp,Username,Action,Detail';
+    const rows = data.map(e =>
+      [e.Timestamp, e.Username, e.Action, (e.Detail || '').replace(/,/g, ';')].join(',')
+    );
+    const csv = [header, ...rows].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `activity_log_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ==========================================
+  // AI HISTORY LOGIC
+  // ==========================================
+  function openAIHistoryModal() {
+    const modal = new bootstrap.Modal(document.getElementById('aiHistoryModal'));
+    modal.show();
+    // Default fetch QUESTIONS
+    fetchAIHistory('QUESTIONS');
+  }
+
+  async function fetchAIHistory(type) {
+    const containerMap = {
+      'QUESTIONS': 'hist-questions-container',
+      'SOLUTIONS': 'hist-solutions-container',
+      'ANSWER_KEY': 'hist-answerkey-container'
+    };
+    const container = document.getElementById(containerMap[type]);
+    container.innerHTML = '<div class="spinner-border text-info" role="status"></div><div class="mt-2 text-muted">กำลังดึงข้อมูล...</div>';
+    
+    try {
+      const res = await runBackend('getAIHistoryList', [type]);
+      if (!res.success) throw new Error(res.error);
+      
+      const list = res.results || [];
+      if (list.length === 0) {
+        container.innerHTML = '<div class="text-muted"><i class="fa-solid fa-folder-open mb-2 fa-2x"></i><br>ไม่มีประวัติการประมวลผล</div>';
+        return;
+      }
+      
+      let html = '<div class="list-group">';
+      list.forEach(item => {
+        let title = `ไฟล์: ${item.fileName}`;
+        if (item.pageNumber > 0) title += ` (หน้า ${item.pageNumber})`;
+        const timeStr = String(item.timestamp).replace('T', ' ').substring(0, 19);
+        
+        html += `
+          <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div class="text-start">
+              <div class="fw-bold text-dark" style="font-size: 0.9rem;">${title}</div>
+              <small class="text-muted"><i class="fa-solid fa-clock me-1"></i> ${timeStr}</small>
+            </div>
+            <button class="btn btn-sm btn-outline-primary fw-bold" onclick="restoreAIHistory('${item.historyId}', '${type}')">
+              <i class="fa-solid fa-rotate-left me-1"></i> เรียกคืน
+            </button>
+          </div>
+        `;
+      });
+      html += '</div>';
+      container.innerHTML = html;
+      
+    } catch (e) {
+      container.innerHTML = `<div class="text-danger">เกิดข้อผิดพลาด: ${e.message}</div>`;
+    }
+  }
+
+  window.restoreAIHistory = async function(historyId, type) {
+    showLoader('กำลังดึงข้อมูลที่เรียกคืน...');
+    try {
+      const res = await runBackend('getAIHistoryData', [historyId]);
+      if (!res.success) throw new Error(res.error);
+      
+      const historyData = res.data;
+      bootstrap.Modal.getInstance(document.getElementById('aiHistoryModal')).hide();
+      
+      if (type === 'QUESTIONS' || type === 'SOLUTIONS') {
+        Swal.fire({
+          icon: 'info',
+          title: 'ข้อจำกัดการเรียกคืนโครงสร้าง',
+          html: '<p style="font-size: 0.9rem;">การเรียกคืนโครงสร้างข้อสอบ (Bounding Box) และเฉลยละเอียด จำเป็นต้องอัปโหลดไฟล์ PDF ใหม่เพื่อนำรูปภาพมาประมวลผลควบคู่ไปด้วย</p>',
+          confirmButtonText: 'เข้าใจแล้ว'
+        });
+      } else if (type === 'ANSWER_KEY') {
+        currentAnswers = historyData.data;
+        renderAnswerKeyTable();
+        const akModal = new bootstrap.Modal(document.getElementById('answerKeyModal'));
+        akModal.show();
+      }
+      
+    } catch (e) {
+      notify('ล้มเหลว', e.message, 'error');
+    } finally {
+      hideLoader();
+    }
+  }
+</script>
+
+<!-- Analytics Tab Panel (placed inside tab-content in the HTML) -->
+<script>
+  // Inject Analytics tab-pane after DOM ready
+  document.addEventListener('DOMContentLoaded', function() {
+    const tabContent = document.getElementById('admin-tab-content');
+    if (tabContent && !document.getElementById('analytics-content')) {
+      const pane = document.createElement('div');
+      pane.className = 'tab-pane fade';
+      pane.id = 'analytics-content';
+      pane.setAttribute('role', 'tabpanel');
+      pane.innerHTML = '<div class="text-center py-5 text-muted"><i class="fa-solid fa-chart-bar fa-3x mb-3"></i><p>คลิกที่แท็บ “สถิติการใช้งาน” เพื่อโหลดข้อมูล</p></div>';
+      tabContent.appendChild(pane);
+    }
+    
+    // Move Modals to document body to avoid z-index overlay issues
+    const akModal = document.getElementById('answerKeyModal');
+    if (akModal) {
+      document.body.appendChild(akModal);
+    }
+    
+    const histModal = document.getElementById('aiHistoryModal');
+    if (histModal) {
+      document.body.appendChild(histModal);
+    }
+  });
+</script>

@@ -1,0 +1,1394 @@
+<!-- SearchView.html -->
+<div class="row">
+  <!-- Search Filters Sidebar -->
+  <div class="col-lg-3 mb-4">
+    <div class="card glass-card">
+      <div class="card-header bg-transparent border-0 pt-3 px-3 pb-2">
+        <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+          <i class="fa-solid fa-layer-group text-primary fs-5"></i>
+          <div>
+            <h6 class="fw-bold mb-0 text-dark" style="font-size: 0.95rem;">รูปแบบการค้นหาข้อสอบ</h6>
+            <div class="text-muted" style="font-size: 0.75rem;">เลือกโหมดที่ต้องการเพื่อแสดงตัวกรอง</div>
+          </div>
+        </div>
+
+        <!-- Large, Prominent Mode Selection Cards -->
+        <div class="d-flex flex-column gap-2" id="search-mode-container">
+          <button type="button" 
+                  class="btn text-start p-2.5 d-flex align-items-center justify-content-between shadow-sm position-relative search-mode-btn active" 
+                  id="tab-mode-blueprint" 
+                  onclick="switchSearchMode('blueprint')" 
+                  style="border-radius: 12px; border: 2px solid #4338ca; background: linear-gradient(135deg, #4338ca 0%, #312e81 100%); color: #ffffff; transition: all 0.25s ease;">
+            <div class="d-flex align-items-center gap-2.5">
+              <div class="rounded-circle d-flex align-items-center justify-content-center bg-white bg-opacity-20 text-warning" style="width: 36px; height: 36px; font-size: 1.1rem; flex-shrink: 0;">
+                <i class="fa-solid fa-bullseye"></i>
+              </div>
+              <div>
+                <div class="fw-bold" style="font-size: 0.92rem; letter-spacing: -0.2px;">ค้นหาโดยใช้ Test Blueprint</div>
+                <div class="small opacity-75" style="font-size: 0.74rem;">ผังโครงสร้างข้อสอบ O-NET 2569</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-circle-check fs-5 text-warning mode-check-icon"></i>
+          </button>
+
+          <button type="button" 
+                  class="btn text-start p-2.5 d-flex align-items-center justify-content-between shadow-sm position-relative search-mode-btn" 
+                  id="tab-mode-standard" 
+                  onclick="switchSearchMode('standard')" 
+                  style="border-radius: 12px; border: 2px solid #cbd5e1; background: #ffffff; color: #334155; transition: all 0.25s ease;">
+            <div class="d-flex align-items-center gap-2.5">
+              <div class="rounded-circle d-flex align-items-center justify-content-center bg-light text-primary" style="width: 36px; height: 36px; font-size: 1.1rem; flex-shrink: 0;">
+                <i class="fa-solid fa-sliders"></i>
+              </div>
+              <div>
+                <div class="fw-bold" style="font-size: 0.92rem; letter-spacing: -0.2px;">ค้นหาทั่วไป</div>
+                <div class="small text-muted" style="font-size: 0.74rem;">กรองตามปี, มาตรฐาน, ตัวชี้วัด, บทเรียน</div>
+              </div>
+            </div>
+            <i class="fa-regular fa-circle fs-5 text-muted mode-check-icon"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body px-3 pb-4 pt-1">
+        <!-- MODE 1: Test Blueprint 2569 Focus Filter -->
+        <div id="blueprint-filter-section">
+          <div class="mb-2">
+            <label class="form-label fw-bold small text-muted mb-1"><i class="fa-solid fa-graduation-cap me-1 text-primary"></i>ระดับชั้น (Grade)</label>
+            <select class="form-select form-select-sm fw-bold" id="bp-filter-grade" onchange="onBlueprintGradeOrSubjectChange()">
+              <option value="ป.6" selected>ประถมศึกษาปีที่ 6 (ป.6)</option>
+              <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+            </select>
+          </div>
+          
+          <div class="mb-2">
+            <label class="form-label fw-bold small text-muted mb-1"><i class="fa-solid fa-book-bookmark me-1 text-success"></i>วิชา (Subject)</label>
+            <select class="form-select form-select-sm fw-bold" id="bp-filter-subject" onchange="onBlueprintGradeOrSubjectChange()">
+              <option value="คณิตศาสตร์" selected>คณิตศาสตร์</option>
+              <option value="ภาษาไทย">ภาษาไทย</option>
+              <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+              <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-bold small text-muted mb-1"><i class="fa-solid fa-shapes me-1 text-warning"></i>รูปแบบข้อสอบ (Item Type)</label>
+            <select class="form-select form-select-sm" id="bp-filter-itemtype" onchange="runFilterSearch()">
+              <option value="">ทั้งหมดตามผัง</option>
+              <option value="MCQ4">ปรนัย 4 ตัวเลือก</option>
+              <option value="GridNumeric">ระบายตัวเลขคำตอบ (Grid-in)</option>
+              <option value="Complex">เลือกตอบเชิงซ้อน (Complex MCQ)</option>
+              <option value="Subjective">อัตนัยเขียนตอบ (Subjective)</option>
+              <option value="Ordering">เรียงลำดับ</option>
+            </select>
+          </div>
+
+          <!-- Quick Blueprint Summary Card -->
+          <div class="p-2 mb-2 rounded border bg-light text-center shadow-sm" id="bp-summary-card">
+            <div class="small fw-bold text-primary" id="bp-summary-title">ผังข้อสอบ O-NET 2569: ป.6 คณิตศาสตร์</div>
+            <div class="text-muted fw-bold" style="font-size: 0.76rem;" id="bp-summary-text">15 ข้อ | 100 คะแนน | เวลา 60 นาที</div>
+            <button type="button" class="btn btn-xs btn-outline-primary mt-1.5 w-100 fw-bold py-1" onclick="openBlueprintModal()" style="font-size: 0.75rem; border-radius: 6px;">
+              <i class="fa-solid fa-table-list me-1"></i> ดูผังโครงสร้าง Blueprint ฉบับเต็ม
+            </button>
+          </div>
+
+          <!-- Dynamic Blueprint Indicators Accordion / Tree -->
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label fw-bold small text-muted mb-0">เลือกตัวชี้วัดที่ออกสอบ 2569:</label>
+            <span class="badge bg-secondary text-white" id="bp-indicators-count" style="font-size: 0.7rem;">0 ตัวชี้วัด</span>
+          </div>
+          <div id="bp-indicators-container" style="max-height: 290px; overflow-y: auto;" class="p-1 border rounded bg-white mb-2">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <button class="btn btn-sm btn-outline-secondary w-100 fw-bold" onclick="clearBlueprintFilter()">
+            <i class="fa-solid fa-arrow-rotate-left me-1"></i> แสดงทั้งหมดในวิชานี้
+          </button>
+        </div>
+
+        <!-- MODE 2: Standard Custom Filters (Original) -->
+        <div id="standard-filter-section" class="d-none">
+          <div class="mb-2">
+            <label class="form-label fw-bold small">ระดับชั้น (Grade)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-grade">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+          
+          <div class="mb-2">
+            <label class="form-label fw-bold small">วิชา (Subject)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-subject">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+          
+          <div class="mb-2">
+            <label class="form-label fw-bold small">ปีการศึกษา (Year)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-year">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-bold small">มาตรฐานการเรียนรู้ (Standard)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-standard">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-bold small">ตัวชี้วัด (Indicator)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-indicator">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold small">หัวข้อบทเรียน (Topic)</label>
+            <select class="form-select form-select-sm search-filter" id="filter-topic">
+              <option value="">ทั้งหมด</option>
+            </select>
+          </div>
+
+          <button class="btn btn-outline-secondary btn-sm w-100 fw-bold" id="clear-filters-btn">
+            <i class="fa-solid fa-arrow-rotate-left me-1"></i> ล้างค่าตัวกรอง
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search Results Area -->
+  <div class="col-lg-9 mb-4">
+    <!-- Active Blueprint Filter Indicator Banner -->
+    <div id="active-blueprint-banner" class="alert alert-info border-0 shadow-sm mb-3 d-none" style="background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%); color: #0369a1; border-radius: 12px;">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h6 class="fw-bold mb-1 d-flex align-items-center">
+            <i class="fa-solid fa-bullseye me-2 text-primary"></i>
+            <span id="bp-banner-title">กรองตาม Test Blueprint 2569: ตัวชี้วัด ค 1.1 ป.6/1</span>
+            <span class="badge bg-primary ms-2" id="bp-banner-badge" style="font-size: 0.75rem;">ปรนัย 4 ข้อ / 40.25 คะแนน</span>
+          </h6>
+          <div class="small text-dark" id="bp-banner-desc" style="opacity: 0.85;">รายละเอียด: เปรียบเทียบ เรียงลำดับเศษส่วน และจำนวนคละจากสถานการณ์ต่าง ๆ</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3" onclick="clearBlueprintFilter()">
+          <i class="fa-solid fa-xmark me-1"></i> ยกเลิกตัวกรองตัวชี้วัด
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Query Bar -->
+    <div class="card glass-card mb-4">
+      <div class="card-body p-3">
+        <div class="input-group">
+          <span class="input-group-text bg-transparent border-end-0">
+            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+          </span>
+          <input type="text" class="form-control border-start-0 py-3" id="search-query-input" placeholder="พิมพ์คำถาม หรือเรื่องที่ต้องการค้นหา (เช่น 'สมการเชิงเส้นสองตัวแปร ม.3' หรือ 'อัตราส่วนและร้อยละ')...">
+          <button class="btn btn-primary px-4 fw-bold" type="button" id="execute-search-btn">
+            <i class="fa-solid fa-search me-1"></i> ค้นหาข้อสอบ
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Filters Badge Area -->
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div class="text-secondary" id="search-results-count">พบข้อสอบทั้งหมด 0 ข้อ</div>
+      <div class="d-flex gap-2 align-items-center flex-wrap">
+        <button class="btn fw-bold px-3 py-2" id="select-all-visible-btn" style="font-size: 0.85rem; border-radius: 10px; background: #eef2ff; color: #4338ca; border: 1.5px solid #818cf8; height: 44px;">
+          <i class="fa-solid fa-check-double me-1"></i> เลือกที่พบทั้งหมด
+        </button>
+        <button class="btn fw-bold px-3 py-2" id="clear-selected-btn" style="font-size: 0.85rem; border-radius: 10px; background: #fef2f2; color: #dc2626; border: 1.5px solid #f87171; height: 44px;">
+          <i class="fa-solid fa-trash-can me-1"></i> ล้างที่เลือกไว้
+        </button>
+        <button class="btn fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm text-white" id="open-export-modal-btn" style="border-radius: 10px; background: linear-gradient(135deg, #059669 0%, #047857 100%); border: none; height: 44px; font-size: 0.95rem; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);">
+          <i class="fa-solid fa-file-pdf fa-lg"></i>
+          <span>สร้างข้อสอบ PDF</span>
+          <span class="badge bg-white text-dark ms-1 px-2 py-1 rounded-pill fw-bold" id="top-selection-count-badge" style="font-size: 0.85rem;">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Results Grid -->
+    <div class="row row-cols-1 row-cols-md-2 g-4" id="questions-grid">
+      <!-- Dynamic list of question cards -->
+      <div class="col-12 text-center py-5 text-secondary" id="search-placeholder">
+        <i class="fa-solid fa-cubes fa-4x mb-3 text-muted"></i>
+        <p class="lead">กำลังดาวน์โหลดข้อมูลคลังข้อสอบ...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full Blueprint Viewer Modal -->
+<div class="modal fade" id="blueprintModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-bullseye fa-lg text-warning"></i>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="bp-modal-title">ผังการสร้างข้อสอบ (Test Blueprint) O-NET ปีการศึกษา 2569</h5>
+            <div class="small text-white-50" id="bp-modal-subtitle">สถาบันทดสอบทางการศึกษาแห่งชาติ (องค์การมหาชน) - สทศ.</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 bg-light">
+        <!-- Blueprint Overview Header Card -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+          <div class="card-body p-3">
+            <div class="row text-center g-2" id="bp-modal-stats">
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ระดับชั้น & วิชา</div>
+                  <div class="h6 fw-bold text-primary mb-0" id="bp-stat-grade-subj">-</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">จำนวนข้อสอบ</div>
+                  <div class="h6 fw-bold text-success mb-0" id="bp-stat-qcount">-</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">คะแนนเต็ม</div>
+                  <div class="h6 fw-bold text-danger mb-0" id="bp-stat-score">100 คะแนน</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">เวลาที่ใช้สอบ</div>
+                  <div class="h6 fw-bold text-warning mb-0" id="bp-stat-time">-</div>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-primary py-2 px-3 mt-3 mb-0" style="font-size: 0.85rem;" id="bp-stat-itemtypes">
+              <i class="fa-solid fa-circle-info me-1"></i> <strong>รูปแบบข้อสอบ:</strong> -
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Blueprint Table -->
+        <div class="table-responsive rounded shadow-sm bg-white border">
+          <table class="table table-hover align-middle mb-0" style="font-size: 0.88rem;">
+            <thead class="table-dark" style="background: #0f172a;">
+              <tr>
+                <th width="12%">สาระ / มาตรฐาน</th>
+                <th width="12%">รหัสตัวชี้วัด</th>
+                <th width="28%">รายละเอียดตัวชี้วัด</th>
+                <th width="28%">สาระการเรียนรู้แกนกลาง (Topic)</th>
+                <th width="12%" class="text-center">รูปแบบ / ข้อ</th>
+                <th width="8%" class="text-center">กรอง</th>
+              </tr>
+            </thead>
+            <tbody id="bp-modal-table-body">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer bg-white border-top">
+        <button type="button" class="btn btn-secondary fw-bold px-4" data-bs-dismiss="modal">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State Management for SearchView
+  let dbQuestions = [];           // Raw copy of all questions metadata
+  let selectedQuestions = [];     // Array of QuestionIDs
+  let lastSearchResults = [];     // Cache of last query output
+  let _modalListenersBound = false; // Guard flag: prevent double-binding modal buttons
+  
+  // Test Blueprint 2569 State
+  let currentSearchMode = 'blueprint'; // 'blueprint' | 'standard'
+  let activeBlueprintIndicator = null;  // currently selected indicator code (e.g. 'ป.6/1')
+  let blueprintDataCache = null;        // Cached BlueprintMaster dataset
+  
+  // DOM Elements (Immediate load)
+  const questionsGrid = document.getElementById('questions-grid');
+  const resultsCount = document.getElementById('search-results-count');
+  const searchInput = document.getElementById('search-query-input');
+  const searchBtn = document.getElementById('execute-search-btn');
+  const selectAllBtn = document.getElementById('select-all-visible-btn');
+  const clearSelectedBtn = document.getElementById('clear-selected-btn');
+  const openExportModalBtn = document.getElementById('open-export-modal-btn');
+  const topSelectionBadge = document.getElementById('top-selection-count-badge');
+  const clearFiltersBtn = document.getElementById('clear-filters-btn');
+
+  // Blueprint Filter DOM Elements
+  const bpGrade = document.getElementById('bp-filter-grade');
+  const bpSubject = document.getElementById('bp-filter-subject');
+  const bpItemType = document.getElementById('bp-filter-itemtype');
+  const bpIndicatorsContainer = document.getElementById('bp-indicators-container');
+  const bpIndicatorsCount = document.getElementById('bp-indicators-count');
+  const bpSummaryTitle = document.getElementById('bp-summary-title');
+  const bpSummaryText = document.getElementById('bp-summary-text');
+  const activeBlueprintBanner = document.getElementById('active-blueprint-banner');
+
+  // DOM Elements (Modal - located in Index.html, parsed later)
+  let selectedListCount;
+  let selectedListContainer;
+  let clearSelectionBtn;
+  let generatePdfBtn;
+
+  // Filter Dropdowns (Standard Mode)
+  const fGrade = document.getElementById('filter-grade');
+  const fSubject = document.getElementById('filter-subject');
+  const fYear = document.getElementById('filter-year');
+  const fStandard = document.getElementById('filter-standard');
+  const fIndicator = document.getElementById('filter-indicator');
+  const fTopic = document.getElementById('filter-topic');
+
+  // Trigger search on filter change
+  document.querySelectorAll('.search-filter').forEach(el => {
+    el.addEventListener('change', runFilterSearch);
+  });
+
+  // Clear filters
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener('click', function() {
+      document.querySelectorAll('.search-filter').forEach(el => el.value = '');
+      if (searchInput) searchInput.value = '';
+      runFilterSearch();
+    });
+  }
+
+  // Switch Between Blueprint Mode and Standard Filter Mode
+  window.switchSearchMode = function(mode) {
+    currentSearchMode = mode;
+    const tabBp = document.getElementById('tab-mode-blueprint');
+    const tabStd = document.getElementById('tab-mode-standard');
+    const secBp = document.getElementById('blueprint-filter-section');
+    const secStd = document.getElementById('standard-filter-section');
+
+    if (mode === 'blueprint') {
+      // Blueprint Button Active State
+      if (tabBp) {
+        tabBp.style.background = 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)';
+        tabBp.style.borderColor = '#4338ca';
+        tabBp.style.color = '#ffffff';
+        const icon = tabBp.querySelector('.mode-check-icon');
+        if (icon) icon.className = 'fa-solid fa-circle-check fs-5 text-warning mode-check-icon';
+        const circle = tabBp.querySelector('.rounded-circle');
+        if (circle) circle.className = 'rounded-circle d-flex align-items-center justify-content-center bg-white bg-opacity-20 text-warning';
+        const sub = tabBp.querySelector('.opacity-75, .small');
+        if (sub) sub.className = 'small opacity-75';
+      }
+
+      // Standard Button Inactive State
+      if (tabStd) {
+        tabStd.style.background = '#ffffff';
+        tabStd.style.borderColor = '#cbd5e1';
+        tabStd.style.color = '#334155';
+        const icon = tabStd.querySelector('.mode-check-icon');
+        if (icon) icon.className = 'fa-regular fa-circle fs-5 text-muted mode-check-icon';
+        const circle = tabStd.querySelector('.rounded-circle');
+        if (circle) circle.className = 'rounded-circle d-flex align-items-center justify-content-center bg-light text-primary';
+        const sub = tabStd.querySelector('.opacity-75, .small');
+        if (sub) sub.className = 'small text-muted';
+      }
+
+      if (secBp) secBp.classList.remove('d-none');
+      if (secStd) secStd.classList.add('d-none');
+      onBlueprintGradeOrSubjectChange();
+    } else {
+      // Standard Button Active State
+      if (tabStd) {
+        tabStd.style.background = 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)';
+        tabStd.style.borderColor = '#4338ca';
+        tabStd.style.color = '#ffffff';
+        const icon = tabStd.querySelector('.mode-check-icon');
+        if (icon) icon.className = 'fa-solid fa-circle-check fs-5 text-warning mode-check-icon';
+        const circle = tabStd.querySelector('.rounded-circle');
+        if (circle) circle.className = 'rounded-circle d-flex align-items-center justify-content-center bg-white bg-opacity-20 text-warning';
+        const sub = tabStd.querySelector('.opacity-75, .small');
+        if (sub) sub.className = 'small opacity-75';
+      }
+
+      // Blueprint Button Inactive State
+      if (tabBp) {
+        tabBp.style.background = '#ffffff';
+        tabBp.style.borderColor = '#cbd5e1';
+        tabBp.style.color = '#334155';
+        const icon = tabBp.querySelector('.mode-check-icon');
+        if (icon) icon.className = 'fa-regular fa-circle fs-5 text-muted mode-check-icon';
+        const circle = tabBp.querySelector('.rounded-circle');
+        if (circle) circle.className = 'rounded-circle d-flex align-items-center justify-content-center bg-light text-danger';
+        const sub = tabBp.querySelector('.opacity-75, .small');
+        if (sub) sub.className = 'small text-muted';
+      }
+
+      if (secStd) secStd.classList.remove('d-none');
+      if (secBp) secBp.classList.add('d-none');
+      clearBlueprintFilter();
+    }
+  };
+
+  // Call on load (Safe implementation with session checking)
+  let isSearchInitialized = false;
+
+  window.resetSearchInitialization = function() {
+    isSearchInitialized = false;
+    _modalListenersBound = false;
+    selectedListCount = null;
+    selectedListContainer = null;
+    clearSelectionBtn = null;
+    generatePdfBtn = null;
+    console.log("SearchView initialization state reset.");
+  };
+
+  window.initSearchView = function(force) {
+    const user = localStorage.getItem('onet_auth_user');
+    const sessionToken = localStorage.getItem('onet_session_token') || sessionStorage.getItem('onet_session_token');
+    if (!user && !sessionToken) {
+      console.log("SearchView init delayed: No logged-in user detected.");
+      return;
+    }
+    
+    // Initialize Modal Elements from Index.html
+    selectedListCount = document.getElementById('selected-list-count');
+    selectedListContainer = document.getElementById('selected-questions-list');
+    clearSelectionBtn = document.getElementById('clear-selection-btn');
+    generatePdfBtn = document.getElementById('generate-pdf-btn');
+
+    // Bind event listeners to modal buttons
+    bindModalListeners();
+
+    if (!isSearchInitialized || force) {
+      isSearchInitialized = true;
+      loadFilters();
+      loadBlueprintDataset();
+      runFilterSearch();
+      console.log("SearchView successfully triggered data load.");
+    }
+  };
+
+  // Run initialization when ready if already authenticated
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(function() { window.initSearchView(false); }, 50);
+  } else {
+    window.addEventListener('DOMContentLoaded', function() { window.initSearchView(false); });
+  }
+
+  // Load master blueprint dataset from server
+  async function loadBlueprintDataset() {
+    try {
+      const res = await callBackend('getBlueprintMasterData');
+      if (res && res.success && res.data) {
+        blueprintDataCache = res.data;
+        renderBlueprintIndicatorsList();
+      }
+    } catch (e) {
+      console.warn("Could not load BlueprintMaster dataset: " + e.toString());
+    }
+  }
+
+  // Handle grade or subject change in Blueprint Mode
+  window.onBlueprintGradeOrSubjectChange = function() {
+    activeBlueprintIndicator = null;
+    if (activeBlueprintBanner) activeBlueprintBanner.classList.add('d-none');
+    renderBlueprintIndicatorsList();
+    runFilterSearch();
+  };
+
+  // Render Blueprint indicators in the sidebar
+  function renderBlueprintIndicatorsList() {
+    if (!bpGrade || !bpSubject || !bpIndicatorsContainer) return;
+    const grade = bpGrade.value;
+    const subject = bpSubject.value;
+
+    if (!blueprintDataCache || !blueprintDataCache[grade] || !blueprintDataCache[grade][subject]) {
+      bpIndicatorsContainer.innerHTML = '<div class="text-muted small text-center py-3">กำลังโหลดข้อมูลผังสร้างข้อสอบ...</div>';
+      return;
+    }
+
+    const bp = blueprintDataCache[grade][subject];
+    if (bpSummaryTitle) bpSummaryTitle.innerText = `ผังข้อสอบ 2569: ${grade} ${subject}`;
+    if (bpSummaryText) bpSummaryText.innerText = `${bp.totalQuestions} ข้อ | ${bp.totalScore} คะแนน | เวลา ${bp.examTimeMinutes} นาที`;
+
+    let totalIndicatorsCount = 0;
+    let html = '';
+
+    bp.strands.forEach((strand, sIdx) => {
+      html += `
+        <div class="mb-2 pb-1 border-bottom">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-bold text-dark" style="font-size: 0.76rem;">${escapeHtml(strand.strandName)}</span>
+            <span class="badge bg-light text-dark border" style="font-size: 0.68rem;">${strand.questionCount} ข้อ (${strand.score} น.)</span>
+          </div>
+          <div class="d-flex flex-column gap-1">
+      `;
+
+      strand.indicators.forEach(ind => {
+        totalIndicatorsCount++;
+        const isCurrentActive = (activeBlueprintIndicator === ind.code);
+        const safeDesc = escapeHtml(ind.desc);
+        const safeTopic = escapeHtml(ind.topic);
+        const safeStd = escapeHtml(strand.standard);
+
+        html += `
+          <button type="button" 
+                  class="btn btn-xs text-start d-flex justify-content-between align-items-center p-1.5 px-2 ${isCurrentActive ? 'btn-primary text-white shadow-sm' : 'btn-outline-secondary text-dark'}" 
+                  onclick="filterByBlueprintIndicator('${ind.code}', '${safeStd}', '${safeTopic}', '${safeDesc}', '${strand.score}', '${strand.questionCount}')"
+                  style="font-size: 0.75rem; border-radius: 6px; transition: all 0.2s;"
+                  title="${safeDesc}">
+            <div class="text-truncate me-1" style="max-width: 175px;">
+              <strong>${safeStd} ${ind.code}</strong> 
+              <span class="text-muted d-block text-truncate" style="font-size: 0.70rem; color: ${isCurrentActive ? '#ffffff' : '#6b7280'} !important;">${safeDesc}</span>
+            </div>
+            <span class="badge ${isCurrentActive ? 'bg-white text-primary' : 'bg-secondary text-white'} ms-1" style="font-size: 0.65rem;">${ind.code}</span>
+          </button>
+        `;
+      });
+
+      html += `
+          </div>
+        </div>
+      `;
+    });
+
+    bpIndicatorsContainer.innerHTML = html;
+    if (bpIndicatorsCount) bpIndicatorsCount.innerText = `${totalIndicatorsCount} ตัวชี้วัด`;
+  }
+
+  // Filter questions by clicked Blueprint indicator
+  window.filterByBlueprintIndicator = function(indicatorCode, stdCode, topic, desc, score, qCount) {
+    activeBlueprintIndicator = indicatorCode;
+
+    // Update active banner above results
+    if (activeBlueprintBanner) {
+      document.getElementById('bp-banner-title').innerText = `กรองตาม Test Blueprint 2569: มาตรฐาน ${stdCode} ตัวชี้วัด ${indicatorCode}`;
+      document.getElementById('bp-banner-badge').innerText = `ออกสอบ ${qCount} ข้อ (${score} คะแนน)`;
+      document.getElementById('bp-banner-desc').innerText = `สาระการเรียนรู้แกนกลาง: ${desc} (${topic})`;
+      activeBlueprintBanner.classList.remove('d-none');
+    }
+
+    // Re-render indicator list to highlight selected button
+    renderBlueprintIndicatorsList();
+
+    // Execute search
+    runFilterSearch();
+  };
+
+  // Clear Blueprint indicator filter
+  window.clearBlueprintFilter = function() {
+    activeBlueprintIndicator = null;
+    if (activeBlueprintBanner) activeBlueprintBanner.classList.add('d-none');
+    renderBlueprintIndicatorsList();
+    runFilterSearch();
+  };
+
+  // Open Full Blueprint Modal
+  window.openBlueprintModal = function() {
+    const modalEl = document.getElementById('blueprintModal');
+    if (modalEl && modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+
+    const grade = (currentSearchMode === 'blueprint' && bpGrade) ? bpGrade.value : (fGrade ? fGrade.value || 'ป.6' : 'ป.6');
+    const subject = (currentSearchMode === 'blueprint' && bpSubject) ? bpSubject.value : (fSubject ? fSubject.value || 'คณิตศาสตร์' : 'คณิตศาสตร์');
+
+    renderFullBlueprintTable(grade, subject);
+
+    if (modalEl) {
+      const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalInstance.show();
+    }
+  };
+
+  // Render Blueprint Modal Table
+  function renderFullBlueprintTable(grade, subject) {
+    const tableBody = document.getElementById('bp-modal-table-body');
+    if (!tableBody) return;
+
+    if (!blueprintDataCache || !blueprintDataCache[grade] || !blueprintDataCache[grade][subject]) {
+      tableBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">กำลังโหลดข้อมูลผังสร้างข้อสอบ...</td></tr>';
+      return;
+    }
+
+    const bp = blueprintDataCache[grade][subject];
+    document.getElementById('bp-stat-grade-subj').innerText = `${grade} ${subject}`;
+    document.getElementById('bp-stat-qcount').innerText = `${bp.totalQuestions} ข้อ`;
+    document.getElementById('bp-stat-score').innerText = `${bp.totalScore} คะแนน`;
+    document.getElementById('bp-stat-time').innerText = `${bp.examTimeMinutes} นาที`;
+    document.getElementById('bp-stat-itemtypes').innerHTML = `<i class="fa-solid fa-circle-info me-1"></i> <strong>รูปแบบข้อสอบ:</strong> ${escapeHtml(bp.itemTypesSummary)}`;
+
+    let html = '';
+    bp.strands.forEach((strand, sIdx) => {
+      strand.indicators.forEach((ind, iIdx) => {
+        html += `
+          <tr>
+            ${iIdx === 0 ? `<td rowspan="${strand.indicators.length}" class="fw-bold bg-light align-top text-primary">${escapeHtml(strand.strandName)}<br><span class="badge bg-secondary mt-1">${escapeHtml(strand.standard)}</span></td>` : ''}
+            <td><span class="badge bg-info text-dark fw-bold">${escapeHtml(ind.code)}</span></td>
+            <td>${escapeHtml(ind.desc)}</td>
+            <td class="text-secondary">${escapeHtml(ind.topic)}</td>
+            ${iIdx === 0 ? `<td rowspan="${strand.indicators.length}" class="text-center align-middle bg-light"><div class="fw-bold text-dark">${strand.questionCount} ข้อ</div><div class="text-muted small">${strand.score} คะแนน</div><div class="badge bg-warning text-dark mt-1" style="font-size: 0.7rem;">${escapeHtml(strand.itemTypes)}</div></td>` : ''}
+            <td class="text-center">
+              <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2.5 py-1 fw-bold" onclick="bootstrap.Modal.getInstance(document.getElementById('blueprintModal')).hide(); filterByBlueprintIndicator('${ind.code}', '${escapeHtml(strand.standard)}', '${escapeHtml(ind.topic)}', '${escapeHtml(ind.desc)}', '${strand.score}', '${strand.questionCount}')">
+                <i class="fa-solid fa-filter me-1"></i>กรอง
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+    });
+
+    tableBody.innerHTML = html;
+  }
+
+  // Fetch unique filter values from backend
+  async function loadFilters() {
+    try {
+      const res = await callBackend('getSearchFilters');
+      if (res && res.success && res.filters) {
+        populateFilter(fGrade, res.filters.grades);
+        populateFilter(fSubject, res.filters.subjects);
+        populateFilter(fYear, res.filters.years);
+        populateFilter(fStandard, res.filters.standards);
+        populateFilter(fIndicator, res.filters.indicators);
+        populateFilter(fTopic, res.filters.topics);
+        console.log("Search filters loaded successfully.");
+      }
+    } catch (e) {
+      console.error("Failed to load search filter options: " + e.toString());
+    }
+  }
+
+  function populateFilter(selectElement, array) {
+    if (!selectElement) return;
+    selectElement.innerHTML = '<option value="">ทั้งหมด</option>';
+    (array || []).forEach(val => {
+      if (!val) return;
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.innerText = val;
+      selectElement.appendChild(opt);
+    });
+  }
+
+  // Load / Run Search
+  async function runFilterSearch() {
+    let query = searchInput ? searchInput.value.trim() : '';
+    let grade = '';
+    let subject = '';
+    let year = '';
+    let standard = '';
+    let indicator = '';
+    let topic = '';
+    let itemType = '';
+    let blueprintIndicator = '';
+
+    if (currentSearchMode === 'blueprint') {
+      grade = bpGrade ? bpGrade.value : '';
+      subject = bpSubject ? bpSubject.value : '';
+      itemType = bpItemType ? bpItemType.value : '';
+      blueprintIndicator = activeBlueprintIndicator || '';
+      indicator = activeBlueprintIndicator || '';
+    } else {
+      grade = fGrade ? fGrade.value : '';
+      subject = fSubject ? fSubject.value : '';
+      year = fYear ? fYear.value : '';
+      standard = fStandard ? fStandard.value : '';
+      indicator = fIndicator ? fIndicator.value : '';
+      topic = fTopic ? fTopic.value : '';
+    }
+
+    if (questionsGrid) {
+      questionsGrid.innerHTML = `
+        <div class="col-12 text-center py-5 text-secondary">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <p class="lead">กำลังค้นหาข้อสอบในคลังตาม Test Blueprint 2569...</p>
+        </div>
+      `;
+    }
+
+    try {
+      const searchRes = await callBackend('searchQuestions', [{
+        query: query,
+        grade: grade,
+        subject: subject,
+        year: year,
+        standard: standard,
+        indicator: indicator,
+        topic: topic,
+        itemType: itemType,
+        blueprintIndicator: blueprintIndicator
+      }]);
+
+      if (searchRes && searchRes.success) {
+        lastSearchResults = searchRes.results || [];
+        renderQuestionGrid(lastSearchResults);
+      } else {
+        const errorMsg = (searchRes && searchRes.error) ? searchRes.error : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+        throw new Error(errorMsg);
+      }
+    } catch (e) {
+      let displayMsg = e.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+      if (displayMsg.includes("Database connection failed") || displayMsg.includes("Cannot read properties")) {
+        displayMsg = 'เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล กรุณาตรวจสอบการตั้งค่า Sheet ID หรือลองใหม่อีกครั้งในภายหลัง';
+      }
+      questionsGrid.innerHTML = `
+        <div class="col-12 text-center py-5 text-danger">
+          <i class="fa-solid fa-triangle-exclamation fa-3x mb-3"></i>
+          <p class="lead">การค้นหาล้มเหลว: ${displayMsg}</p>
+        </div>
+      `;
+    }
+  }
+
+  // Globally expose runFilterSearch
+  window.runFilterSearch = runFilterSearch;
+
+  // Bind Search Button and Enter Key
+  if (searchBtn) searchBtn.addEventListener('click', runFilterSearch);
+  if (searchInput) searchInput.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') runFilterSearch();
+  });
+
+  // Helper to escape HTML characters in database strings (like < and > in math)
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  // Render cards
+  function renderQuestionGrid(questions) {
+    resultsCount.innerText = `พบข้อสอบทั้งหมด ${questions.length} ข้อ`;
+    
+    if (questions.length === 0) {
+      questionsGrid.innerHTML = `
+        <div class="col-12 text-center py-5 text-secondary">
+          <i class="fa-solid fa-cubes-stacked fa-4x mb-3 text-muted"></i>
+          <p class="lead">ไม่พบข้อสอบที่ตรงตามเงื่อนไขการค้นหา</p>
+        </div>
+      `;
+      return;
+    }
+
+    questionsGrid.innerHTML = '';
+    
+    // Helper to validate Google Drive file ID length and type
+    const isValidDriveId = (id) => {
+      if (!id) return false;
+      const str = String(id).trim();
+      return str.length >= 19 && str.toLowerCase() !== 'undefined' && str.toLowerCase() !== 'null';
+    };
+
+    questions.forEach((q, idx) => {
+      const isSelected = selectedQuestions.indexOf(q.QuestionID) !== -1;
+      const hasValidSolutionImage = isValidDriveId(q.SolutionImage);
+      
+      const hasSolution = (q.DetailedSolution && String(q.DetailedSolution).trim() !== '' && q.DetailedSolution !== 'undefined' && q.DetailedSolution !== 'null') ||
+                          hasValidSolutionImage;
+      
+      // Determine answer display (with smart fallback if Answer in DB is missing but stated in DetailedSolution)
+      let rawAns = String(q.Answer || '').trim().toUpperCase();
+      if (!rawAns && q.DetailedSolution) {
+        const match = q.DetailedSolution.match(/(?:คำตอบ|ตอบ)\s*(?:ข้อ|ตัวเลือก)?\s*([1-4A-Dก-ง])/i);
+        if (match) {
+          const parsed = match[1].toUpperCase();
+          if (parsed === '1' || parsed === 'ก') rawAns = 'A';
+          else if (parsed === '2' || parsed === 'ข') rawAns = 'B';
+          else if (parsed === '3' || parsed === 'ค') rawAns = 'C';
+          else if (parsed === '4' || parsed === 'ง') rawAns = 'D';
+          else rawAns = parsed;
+        }
+      }
+
+      let ansLabel = rawAns || 'รอระบุเฉลย';
+      if (rawAns === 'A' || rawAns === '1') ansLabel = 'ข้อ 1 (A)';
+      else if (rawAns === 'B' || rawAns === '2') ansLabel = 'ข้อ 2 (B)';
+      else if (rawAns === 'C' || rawAns === '3') ansLabel = 'ข้อ 3 (C)';
+      else if (rawAns === 'D' || rawAns === '4') ansLabel = 'ข้อ 4 (D)';
+
+      // Calculate relevance score percentage if search is semantic
+      let scoreHtml = '';
+      if (q.score && q.score < 1.0) {
+        const matchPercent = Math.round(q.score * 100);
+        scoreHtml = `<span class="badge bg-warning text-dark badge-meta"><i class="fa-solid fa-star me-1"></i>ตรงกัน ${matchPercent}%</span>`;
+      }
+
+      // Safe QuestionID attribute
+      const safeQId = escapeHtml(q.QuestionID);
+
+      const card = document.createElement('div');
+      card.className = 'col d-flex align-items-stretch';
+      card.innerHTML = `
+        <div class="question-card ${isSelected ? 'selected' : ''} d-flex flex-column w-100" id="card-${safeQId}">
+          <!-- Dedicated Card Header for Badges -->
+          <div class="card-header bg-light border-bottom d-flex align-items-center justify-content-between p-2.5 px-3">
+            <div class="d-flex flex-wrap align-items-center gap-1.5">
+              <span class="badge bg-primary badge-meta">${escapeHtml(q.Subject)} (${escapeHtml(q.Grade)})</span>
+              <span class="badge bg-dark badge-meta">ปี ${escapeHtml(q.Year)} ข้อ ${escapeHtml(q.QuestionNumber)}</span>
+              <span class="selected-badge-slot">${isSelected ? '<span class="badge bg-success badge-meta"><i class="fa-solid fa-circle-check me-1"></i>เลือกแล้ว</span>' : ''}</span>
+              ${scoreHtml}
+            </div>
+            <button class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fw-bold shadow-sm" onclick="openSolutionModal('${safeQId}')" title="ดูเฉลยละเอียดและวิธีคิด">
+              <i class="fa-solid fa-file-circle-check me-1"></i>เฉลย
+            </button>
+          </div>
+
+          <div class="question-img-container position-relative" style="flex-shrink: 0;">
+            <!-- Render original cropped image directly -->
+            <img src="${(q.QuestionImage && q.QuestionImage !== 'undefined' && q.QuestionImage !== 'null' && String(q.QuestionImage).length >= 15) ? 'https://lh3.googleusercontent.com/d/' + q.QuestionImage : 'https://placehold.co/400x200?text=No+Image'}" 
+                 class="question-img" 
+                 alt="Question Image" 
+                 onerror="this.onerror=null; this.src='https://drive.google.com/thumbnail?id=${q.QuestionImage}&sz=w800'; this.onerror=function(){this.src='https://placehold.co/400x200?text=Error+Loading+Image';};">
+          </div>
+          
+          <div class="card-body p-3 d-flex flex-column justify-content-between flex-grow-1">
+            <div class="mb-3">
+              <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+                ${q.LearningStandard ? `<span class="badge bg-secondary badge-meta">มาตรฐาน ${escapeHtml(q.LearningStandard)}</span>` : ''}
+                ${q.Indicator ? `<span class="badge bg-info text-dark badge-meta">ตัวชี้วัด ${escapeHtml(q.Indicator)}</span>` : ''}
+                ${hasSolution ? `<span class="badge text-white badge-meta py-1.5 px-2.5 shadow-sm fw-bold" style="cursor:pointer; font-size: 0.82rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important; border: 1px solid #047857;" onclick="openSolutionModal('${safeQId}')" title="คลิกเพื่อดูเฉลยละเอียด"><i class="fa-solid fa-file-circle-check me-1"></i>มีเฉลยละเอียด (คลิกดูเฉลย)</span>` : ''}
+              </div>
+              <div class="text-secondary text-truncate" style="font-size: 0.85rem;" title="${escapeHtml(q.Topic || '')}">${q.Topic ? 'บทเรียน: ' + escapeHtml(q.Topic) : ''}</div>
+            </div>
+
+            <!-- OCR Text / Options (Hidden by default, expands on request) -->
+            <div class="border rounded p-2.5 bg-light mb-3 d-none question-details" id="details-${safeQId}" style="font-size: 0.85rem;">
+              <div class="fw-bold text-primary mb-1"><i class="fa-solid fa-font me-1"></i> OCR ข้อความคำถาม:</div>
+              <div class="text-muted mb-2 text-wrap" style="white-space: pre-wrap;">${escapeHtml(q.OCRText || '')}</div>
+              <div class="row g-1 mb-2">
+                <div class="col-6 ${rawAns === 'A' || rawAns === '1' ? 'fw-bold text-success' : ''}"><strong>1 / ก:</strong> ${escapeHtml(q.ChoiceA || '-')}</div>
+                <div class="col-6 ${rawAns === 'B' || rawAns === '2' ? 'fw-bold text-success' : ''}"><strong>2 / ข:</strong> ${escapeHtml(q.ChoiceB || '-')}</div>
+                <div class="col-6 ${rawAns === 'C' || rawAns === '3' ? 'fw-bold text-success' : ''}"><strong>3 / ค:</strong> ${escapeHtml(q.ChoiceC || '-')}</div>
+                <div class="col-6 ${rawAns === 'D' || rawAns === '4' ? 'fw-bold text-success' : ''}"><strong>4 / ง:</strong> ${escapeHtml(q.ChoiceD || '-')}</div>
+              </div>
+              <div class="text-success fw-bold p-1 bg-white rounded border d-inline-block px-2">
+                <i class="fa-solid fa-check-circle me-1"></i>เฉลยคำตอบ: ${escapeHtml(ansLabel)}
+              </div>
+              <div class="text-muted mt-1" style="font-size: 0.75rem;">พฤติกรรม: ${escapeHtml(q.Bloom || 'N/A')} | ความยาก: ${escapeHtml(q.Difficulty || 'Medium')}</div>
+              ${(q.DetailedSolution && String(q.DetailedSolution).trim() !== '' && q.DetailedSolution !== '-' && q.DetailedSolution !== 'undefined' && q.DetailedSolution !== 'null') ? `
+                <div class="mt-2 border-top pt-2 text-dark">
+                  <strong class="text-success"><i class="fa-solid fa-book-open me-1"></i>เฉลยแบบละเอียด:</strong>
+                  <div class="text-muted mt-1" style="white-space: pre-wrap; font-size: 0.82rem; line-height: 1.6;">${escapeHtml(q.DetailedSolution)}</div>
+                </div>
+              ` : `
+                <div class="mt-2 border-top pt-2 text-secondary" style="font-size: 0.82rem;">
+                  <i class="fa-solid fa-circle-info text-primary me-1"></i>เฉลยแบบละเอียดจะปรากฏต่อเมื่อสร้างใบงานเสร็จสิ้น
+                </div>
+              `}
+              ${hasValidSolutionImage ? `
+                <div class="mt-2 border-top pt-2 text-center bg-white p-1 rounded solution-image-container">
+                  <img src="https://lh3.googleusercontent.com/d/${q.SolutionImage}" class="img-fluid rounded border solution-img-element" alt="Solution Image" style="max-height: 250px; object-fit: contain;" onerror="this.parentElement.style.display='none';">
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="mt-auto pt-2 d-flex gap-2">
+              <button class="btn btn-outline-success btn-sm flex-shrink-0 px-3 fw-bold shadow-sm" onclick="openSolutionModal('${safeQId}')" title="เปิดหน้าต่างเฉลยละเอียดและวิธีคิด">
+                <i class="fa-solid fa-eye me-1"></i> ดูเฉลย
+              </button>
+              <button class="btn ${isSelected ? 'btn-danger' : 'btn-primary'} w-100 fw-bold py-2 shadow-sm card-select-btn" onclick="toggleSelectQuestion('${safeQId}')">
+                <i class="fa-solid ${isSelected ? 'fa-circle-minus' : 'fa-circle-plus'} me-1"></i> 
+                ${isSelected ? 'ยกเลิกการเลือก' : 'เลือกข้อสอบข้อนี้'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      questionsGrid.appendChild(card);
+    });
+
+    // Clean up broken solution images
+    questionsGrid.querySelectorAll('.solution-img-element').forEach(img => {
+      const handleImageError = () => {
+        const parent = img.closest('.solution-image-container');
+        if (parent) parent.style.display = 'none';
+      };
+      img.addEventListener('error', handleImageError);
+    });
+  }
+
+  // Solution Modal Handler
+  let currentModalQuestionId = null;
+
+  window.openSolutionModal = function(qId) {
+    currentModalQuestionId = qId;
+    const q = (lastSearchResults && lastSearchResults.find(item => item.QuestionID === qId)) ||
+              (dbQuestions && dbQuestions.find(item => item.QuestionID === qId));
+    
+    if (!q) {
+      // If not in local array, toggle inline card
+      toggleDetails(qId);
+      return;
+    }
+
+    // Subtitle
+    const subEl = document.getElementById('solutionModalSubtitle');
+    if (subEl) subEl.innerText = `${q.Subject || ''} (${q.Grade || ''}) ปีการศึกษา ${q.Year || ''} ข้อที่ ${q.QuestionNumber || ''}`;
+
+    // Question Image
+    const qImgBox = document.getElementById('modal-q-image-box');
+    const qImg = document.getElementById('modal-sol-q-img');
+    if (qImgBox && qImg) {
+      if (q.QuestionImage && q.QuestionImage !== 'undefined' && q.QuestionImage !== 'null' && String(q.QuestionImage).length >= 15) {
+        qImgBox.style.display = 'block';
+        qImg.src = 'https://lh3.googleusercontent.com/d/' + q.QuestionImage;
+        qImg.onerror = function() {
+          qImg.src = 'https://drive.google.com/thumbnail?id=' + q.QuestionImage + '&sz=w1000';
+          qImg.onerror = function() { qImgBox.style.display = 'none'; };
+        };
+      } else {
+        qImgBox.style.display = 'none';
+      }
+    }
+
+    // OCR Text
+    const ocrEl = document.getElementById('modal-sol-q-ocr');
+    if (ocrEl) ocrEl.innerText = q.OCRText || '(ไม่มีข้อความ OCR)';
+
+    // Choices
+    const chA = document.getElementById('modal-sol-choiceA');
+    const chB = document.getElementById('modal-sol-choiceB');
+    const chC = document.getElementById('modal-sol-choiceC');
+    const chD = document.getElementById('modal-sol-choiceD');
+    if (chA) chA.innerText = q.ChoiceA || '-';
+    if (chB) chB.innerText = q.ChoiceB || '-';
+    if (chC) chC.innerText = q.ChoiceC || '-';
+    if (chD) chD.innerText = q.ChoiceD || '-';
+
+    // Determine Answer (handle if Answer in DB is empty but stated in DetailedSolution)
+    let rawAns = String(q.Answer || '').trim().toUpperCase();
+    if (!rawAns && q.DetailedSolution) {
+      const match = q.DetailedSolution.match(/(?:คำตอบ|ตอบ)\s*(?:ข้อ|ตัวเลือก)?\s*([1-4A-Dก-ง])/i);
+      if (match) {
+        const parsed = match[1].toUpperCase();
+        if (parsed === '1' || parsed === 'ก') rawAns = 'A';
+        else if (parsed === '2' || parsed === 'ข') rawAns = 'B';
+        else if (parsed === '3' || parsed === 'ค') rawAns = 'C';
+        else if (parsed === '4' || parsed === 'ง') rawAns = 'D';
+        else rawAns = parsed;
+      }
+    }
+
+    // Format Answer Display
+    let ansDisplay = rawAns || 'รอระบุคำตอบ';
+    if (rawAns === 'A' || rawAns === '1') ansDisplay = 'ตัวเลือกที่ 1 (ก)';
+    else if (rawAns === 'B' || rawAns === '2') ansDisplay = 'ตัวเลือกที่ 2 (ข)';
+    else if (rawAns === 'C' || rawAns === '3') ansDisplay = 'ตัวเลือกที่ 3 (ค)';
+    else if (rawAns === 'D' || rawAns === '4') ansDisplay = 'ตัวเลือกที่ 4 (ง)';
+
+    const ansEl = document.getElementById('modal-sol-answer');
+    if (ansEl) ansEl.innerText = ansDisplay;
+
+    // Highlight the correct choice box
+    ['A', 'B', 'C', 'D'].forEach(c => {
+      const el = document.getElementById(`choice-box-${c}`);
+      if (el) {
+        el.classList.remove('bg-success', 'text-white', 'border-success', 'fw-bold');
+        el.classList.add('bg-white');
+        if (rawAns === c || (c === 'A' && rawAns === '1') || (c === 'B' && rawAns === '2') || (c === 'C' && rawAns === '3') || (c === 'D' && rawAns === '4')) {
+          el.classList.remove('bg-white');
+          el.classList.add('bg-success', 'text-white', 'border-success', 'fw-bold');
+        }
+      }
+    });
+
+    // Meta info
+    const metaEl = document.getElementById('modal-sol-meta-info');
+    if (metaEl) metaEl.innerText = `ระดับพฤติกรรม: ${q.Bloom || 'Understanding'} | ความยาก: ${q.Difficulty || 'Medium'}`;
+
+    // Detailed Solution
+    const rawSol = (q.DetailedSolution && String(q.DetailedSolution).trim() !== '' && q.DetailedSolution !== '-' && q.DetailedSolution !== 'undefined' && q.DetailedSolution !== 'null') ? String(q.DetailedSolution).trim() : '';
+    const textEl = document.getElementById('modal-sol-text') || document.getElementById('modal-sol-detailed-text');
+    if (textEl) {
+      if (rawSol) {
+        textEl.innerText = rawSol;
+      } else {
+        textEl.innerHTML = '<div class="p-3 bg-white rounded-3 border text-secondary fw-semibold shadow-sm" style="border-color: #cbd5e1; font-size: 0.95rem; line-height: 1.7;"><i class="fa-solid fa-circle-info text-primary me-2"></i>เฉลยแบบละเอียดจะปรากฏต่อเมื่อสร้างใบงานเสร็จสิ้น</div>';
+      }
+    }
+
+    // Solution Image
+    const solImgContainer = document.getElementById('modal-solution-image-container');
+    const solImg = document.getElementById('modal-sol-img');
+    if (solImgContainer && solImg) {
+      if (q.SolutionImage && q.SolutionImage !== 'undefined' && q.SolutionImage !== 'null' && String(q.SolutionImage).length >= 15) {
+        solImgContainer.classList.remove('d-none');
+        solImg.src = 'https://lh3.googleusercontent.com/d/' + q.SolutionImage;
+        solImg.onerror = function() {
+          solImg.src = 'https://drive.google.com/thumbnail?id=' + q.SolutionImage + '&sz=w1000';
+          solImg.onerror = function() { solImgContainer.classList.add('d-none'); };
+        };
+      } else {
+        solImgContainer.classList.add('d-none');
+      }
+    }
+
+    // Standards & Indicators
+    const stdEl = document.getElementById('modal-sol-standard');
+    const indEl = document.getElementById('modal-sol-indicator');
+    const topEl = document.getElementById('modal-sol-topic');
+    const bdEl = document.getElementById('modal-sol-bloom-diff');
+    if (stdEl) stdEl.innerText = q.LearningStandard || '-';
+    if (indEl) indEl.innerText = q.Indicator || '-';
+    if (topEl) topEl.innerText = q.Topic || '-';
+    if (bdEl) bdEl.innerText = `${q.Bloom || 'N/A'} / ${q.Difficulty || 'N/A'}`;
+
+    // Select button state in modal
+    updateModalSelectBtnState();
+
+    // Show Modal
+    const modalEl = document.getElementById('question-solution-modal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      bsModal.show();
+    } else {
+      toggleDetails(qId);
+    }
+  };
+
+  window.handleModalSelectQuestion = function() {
+    if (!currentModalQuestionId) return;
+    toggleSelectQuestion(currentModalQuestionId);
+    updateModalSelectBtnState();
+  };
+  window.toggleSelectFromModal = window.handleModalSelectQuestion;
+
+  function updateModalSelectBtnState() {
+    const btn = document.getElementById('modal-sol-select-btn');
+    if (!btn || !currentModalQuestionId) return;
+    const isSelected = selectedQuestions.indexOf(currentModalQuestionId) !== -1;
+    if (isSelected) {
+      btn.className = 'btn btn-danger fw-bold px-4 shadow-sm';
+      btn.innerHTML = '<i class="fa-solid fa-circle-minus me-1"></i> ยกเลิกการเลือกข้อนี้';
+    } else {
+      btn.className = 'btn btn-primary fw-bold px-4 shadow-sm';
+      btn.innerHTML = '<i class="fa-solid fa-circle-plus me-1"></i> เลือกข้อสอบข้อนี้';
+    }
+  }
+
+  // Toggle OCR details accordion block
+  window.toggleDetails = function(qId) {
+    const details = document.getElementById(`details-${qId}`);
+    if (details) {
+      details.classList.toggle('d-none');
+    }
+  };
+
+  // Toggle selection
+  window.toggleSelectQuestion = function(qId) {
+    const idx = selectedQuestions.indexOf(qId);
+    const cardObj = document.getElementById(`card-${qId}`);
+    
+    if (idx === -1) {
+      selectedQuestions.push(qId);
+      if (cardObj) {
+        cardObj.classList.add('selected');
+        const selectBtn = cardObj.querySelector('.card-select-btn');
+        if (selectBtn) {
+          selectBtn.className = 'btn btn-danger w-100 fw-bold py-2 shadow-sm card-select-btn';
+          selectBtn.innerHTML = '<i class="fa-solid fa-circle-minus me-1"></i> ยกเลิกการเลือก';
+        }
+        const badgeSlot = cardObj.querySelector('.selected-badge-slot');
+        if (badgeSlot) {
+          badgeSlot.innerHTML = '<span class="badge bg-success badge-meta"><i class="fa-solid fa-circle-check me-1"></i>เลือกแล้ว</span>';
+        }
+      }
+      if (typeof notify === 'function') {
+        notify('เลือกข้อสอบแล้ว', `เพิ่มข้อสอบลงตระกร้าเรียบร้อย (รวม ${selectedQuestions.length} ข้อ)`, 'success');
+      }
+    } else {
+      selectedQuestions.splice(idx, 1);
+      if (cardObj) {
+        cardObj.classList.remove('selected');
+        const selectBtn = cardObj.querySelector('.card-select-btn');
+        if (selectBtn) {
+          selectBtn.className = 'btn btn-primary w-100 fw-bold py-2 shadow-sm card-select-btn';
+          selectBtn.innerHTML = '<i class="fa-solid fa-circle-plus me-1"></i> เลือกข้อสอบข้อนี้';
+        }
+        const badgeSlot = cardObj.querySelector('.selected-badge-slot');
+        if (badgeSlot) {
+          badgeSlot.innerHTML = '';
+        }
+      }
+      if (typeof notify === 'function') {
+        notify('ยกเลิกการเลือก', `นำข้อสอบออกจากตระกร้าแล้ว (เหลือ ${selectedQuestions.length} ข้อ)`, 'info');
+      }
+    }
+    
+    updateCartUI();
+    updateModalSelectBtnState();
+  };
+
+  // Update selection basket details
+  function updateCartUI() {
+    const count = selectedQuestions.length;
+    if (topSelectionBadge) {
+      topSelectionBadge.innerText = count;
+      if (count > 0) {
+        topSelectionBadge.classList.remove('text-dark');
+        topSelectionBadge.classList.add('text-danger');
+      } else {
+        topSelectionBadge.classList.remove('text-danger');
+        topSelectionBadge.classList.add('text-dark');
+      }
+    }
+    if (selectedListCount) selectedListCount.innerText = `${count} ข้อ`;
+
+    if (openExportModalBtn) {
+      if (count > 0) {
+        openExportModalBtn.classList.remove('btn-secondary');
+        openExportModalBtn.classList.add('btn-danger', 'pulse-button');
+      } else {
+        openExportModalBtn.classList.remove('btn-danger', 'pulse-button');
+        openExportModalBtn.classList.add('btn-secondary');
+      }
+    }
+
+    // Populate selection list inside modal
+    if (!selectedListContainer) return;
+    selectedListContainer.innerHTML = '';
+    selectedQuestions.forEach((qId, idx) => {
+      const q = lastSearchResults.find(item => item.QuestionID === qId) || { QuestionID: qId, Subject: 'ข้อสอบ', Year: '', QuestionNumber: idx + 1 };
+      
+      const item = document.createElement('div');
+      item.className = 'd-flex justify-content-between align-items-center mb-2 pb-2 border-bottom';
+      item.innerHTML = `
+        <div style="font-size: 0.85rem;">
+          <span class="badge bg-secondary me-1">${idx + 1}</span>
+          <strong>${q.Subject} ${q.Year ? 'ปี ' + q.Year : ''} ข้อ ${q.QuestionNumber}</strong>
+        </div>
+        <button class="btn btn-outline-danger btn-sm px-2 py-1" onclick="toggleSelectQuestion('${qId}')">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      `;
+      selectedListContainer.appendChild(item);
+    });
+  }
+
+  // Select all visible questions
+  selectAllBtn.addEventListener('click', function() {
+    if (!isSearchInitialized) { initSearchView(); return; }
+    if (lastSearchResults.length === 0) return;
+    
+    lastSearchResults.forEach(q => {
+      if (selectedQuestions.indexOf(q.QuestionID) === -1) {
+        selectedQuestions.push(q.QuestionID);
+      }
+    });
+    updateCartUI();
+    renderQuestionGrid(lastSearchResults);
+    notify('สำเร็จ', `เลือกข้อสอบทั้งหมดที่พบ (${lastSearchResults.length} ข้อ) ลงตระกร้าแล้ว`, 'success');
+  });
+
+  // Clear all selected questions
+  if (clearSelectedBtn) {
+    clearSelectedBtn.addEventListener('click', function() {
+      if (selectedQuestions.length === 0) {
+        notify('แจ้งเตือน', 'ยังไม่มีการเลือกข้อสอบใดๆ ในขณะนี้', 'info');
+        return;
+      }
+      Swal.fire({
+        title: 'ยืนยันการล้างข้อสอบ?',
+        text: 'ต้องการยกเลิกการเลือกข้อสอบทั้งหมดที่เลือกไว้หรือไม่',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยัน',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          selectedQuestions = [];
+          updateCartUI();
+          renderQuestionGrid(lastSearchResults);
+          notify('เรียบร้อย', 'ยกเลิกการเลือกข้อสอบทั้งหมดเรียบร้อยแล้ว', 'info');
+        }
+      });
+    });
+  }
+
+  // Programmatic Modal Closer with fallback cleanup
+  window.closeExportModal = function() {
+    const modalElement = document.getElementById('export-exam-modal');
+    if (modalElement) {
+      const modalInstance = bootstrap.Modal.getInstance(modalElement);
+      if (modalInstance) {
+        modalInstance.hide();
+      }
+      modalElement.classList.remove('show');
+      modalElement.style.display = 'none';
+    }
+    document.body.classList.remove('modal-open');
+    const backdrop = document.getElementById('modal-backdrop-fallback');
+    if (backdrop) backdrop.remove();
+  };
+
+  // Open modal programmatically when clicking top button
+  if (openExportModalBtn) {
+    openExportModalBtn.addEventListener('click', function() {
+      if (selectedQuestions.length === 0) {
+        Swal.fire({
+          title: 'ยังไม่ได้เลือกข้อสอบ',
+          text: 'กรุณาเลือกข้อสอบที่ต้องการก่อน โดยกดปุ่ม "เลือกข้อสอบข้อนี้" ในการ์ดข้อสอบแต่ละข้อ',
+          icon: 'info',
+          confirmButtonColor: '#0d6efd',
+          confirmButtonText: 'ตกลง'
+        });
+        return;
+      }
+      
+      const modalElement = document.getElementById('export-exam-modal');
+      if (!modalElement) return;
+      try {
+        let modalInstance = bootstrap.Modal.getInstance(modalElement);
+        if (!modalInstance) {
+          modalInstance = new bootstrap.Modal(modalElement);
+        }
+        modalInstance.show();
+      } catch (err) {
+        console.error("Error opening modal: ", err);
+        // Fallback manual show if bootstrap instantiation fails
+        modalElement.classList.add('show');
+        modalElement.style.display = 'block';
+        document.body.classList.add('modal-open');
+        if (!document.getElementById('modal-backdrop-fallback')) {
+          const backdrop = document.createElement('div');
+          backdrop.className = 'modal-backdrop fade show';
+          backdrop.id = 'modal-backdrop-fallback';
+          document.body.appendChild(backdrop);
+        }
+      }
+    });
+  }
+
+  // Bind listeners to modal elements (called after DOMContentLoaded)
+  function bindModalListeners() {
+    if (_modalListenersBound) return;
+    _modalListenersBound = true;
+
+    if (clearSelectionBtn) {
+      clearSelectionBtn.addEventListener('click', function() {
+        selectedQuestions = [];
+        updateCartUI();
+        renderQuestionGrid(lastSearchResults);
+        // Hide modal programmatically
+        closeExportModal();
+        notify('เรียบร้อย', 'เคลียร์ตระกร้าข้อสอบเรียบร้อยแล้ว', 'info');
+      });
+    }
+
+    if (generatePdfBtn) {
+      generatePdfBtn.addEventListener('click', async function() {
+        if (selectedQuestions.length === 0) {
+          notify('คำเตือน', 'กรุณาเลือกข้อสอบอย่างน้อย 1 ข้อ', 'warning');
+          return;
+        }
+
+        const title = document.getElementById('export-title').value.trim();
+        const school = document.getElementById('export-school').value.trim();
+        const instructions = document.getElementById('export-instructions').value.trim();
+        const includeKey = document.getElementById('export-include-key').checked;
+
+        if (!title || !school) {
+          notify('เตือน', 'กรุณาระบุหัวข้อและชื่อโรงเรียน', 'warning');
+          return;
+        }
+
+        // Hide Modal programmatically
+        closeExportModal();
+
+        showLoader('กำลังเรียบเรียงและสร้างไฟล์ PDF ข้อสอบต้นฉบับ...');
+
+        try {
+          const res = await callBackend('exportExamPDF', [selectedQuestions, {
+            title: title,
+            school: school,
+            instructions: instructions,
+            includeAnswerKey: includeKey
+          }]);
+
+          hideLoader();
+
+          if (res.success && res.url) {
+            Swal.fire({
+              title: 'สร้างข้อสอบสำเร็จ!',
+              text: 'ไฟล์ PDF ข้อสอบถูกสร้างเสร็จสมบูรณ์ คุณครูสามารถดาวน์โหลดได้ทันที',
+              icon: 'success',
+              showCancelButton: true,
+              confirmButtonText: '<i class="fa-solid fa-download me-1"></i> ดาวน์โหลด PDF',
+              cancelButtonText: 'ปิดหน้าต่าง',
+              confirmButtonColor: '#198754'
+            }).then((result) => {
+              if (result.isConfirmed) {
+                window.open(res.url, '_blank');
+              }
+            });
+          } else {
+            throw new Error(res.error);
+          }
+        } catch (e) {
+          hideLoader();
+          notify('สร้างไฟล์ล้มเหลว', 'เกิดข้อผิดพลาดในการเขียนหรือแปลงเอกสาร: ' + e.message, 'error');
+        }
+      });
+    }
+  }
+
+  /**
+   * Helper utility to run backend GAS server functions
+   */
+  function callBackend(funcName, args) {
+    if (typeof window.callBackend === 'function' && window.callBackend !== callBackend) {
+      return window.callBackend(funcName, args);
+    }
+    return new Promise((resolve, reject) => {
+      const user = localStorage.getItem('onet_auth_user') || '';
+      const pass = localStorage.getItem('onet_auth_pass') || '';
+      const sessionToken = localStorage.getItem('onet_session_token') || sessionStorage.getItem('onet_session_token') || '';
+      
+      const authUser = user || sessionToken;
+      const authPass = pass || sessionToken;
+      
+      let finalArgs = args || [];
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (funcName !== 'loginUser' && funcName !== 'registerUser') {
+          finalArgs = [authUser, authPass, ...finalArgs];
+        }
+        const runner = google.script.run
+          .withSuccessHandler(res => {
+            if (res === null || res === undefined) {
+              reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
+            } else {
+              resolve(res);
+            }
+          })
+          .withFailureHandler(err => reject(err));
+        runner[funcName].apply(runner, finalArgs);
+        return;
+      }
+
+      const apiUrl = window.GAS_API_URL || "https://script.google.com/macros/s/AKfycbyDZUs_QoGGoasOAgo_4t5ygjEWMQJT4dnQ8z0VvDBDernrr5hxAeCz2xwSlIbhLq1PrA/exec";
+      fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: funcName, args: finalArgs, user: authUser, pass: authPass, sessionToken: sessionToken }),
+        redirect: 'follow'
+      })
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP Error ' + r.status);
+        return r.json();
+      })
+      .then(d => {
+        if (d === null || d === undefined) reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
+        else resolve(d);
+      })
+      .catch(e => reject(e));
+    });
+  }
+</script>

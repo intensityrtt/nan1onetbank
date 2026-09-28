@@ -1,0 +1,17 @@
+# System Files
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Google Drive Cloud Shortcuts (Reparse points)
+*.gscript
+*.gsheet
+*.gdoc
+*.gslides
+*.gdraw
+*.gform
+
+# Temporary & Log files
+*.tmp
+*.log
+.clasp.json

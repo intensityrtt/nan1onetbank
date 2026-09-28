@@ -1,0 +1,327 @@
+<!-- CSS.html -->
+<style>
+  /* Import Google Fonts - Sarabun for Thai, Inter for English */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+
+  :root {
+    /* Custom High-Contrast Color System */
+    --primary-color: #4338ca;      /* Rich Royal Indigo (WCAG AAA) */
+    --primary-dark: #312e81;       /* Deep Navy Indigo */
+    --primary-light: #eef2ff;      /* Light Indigo tint */
+    --primary-gradient: linear-gradient(135deg, #4338ca 0%, #312e81 100%);
+    --accent-color: #db2777;       /* Vivid Pink */
+    --accent-gradient: linear-gradient(135deg, #ec4899 0%, #be185d 100%);
+    --bg-light: #f1f5f9;           /* Slate-100: Crisp light background */
+    --card-bg: #ffffff;
+    --text-primary: #0f172a;       /* Slate-900: Pure readable dark text */
+    --text-secondary: #334155;     /* Slate-700: High-contrast subtext */
+    --text-muted: #64748b;         /* Slate-500 */
+    --border-color: #cbd5e1;       /* Slate-300: Clear, solid borders */
+    --border-focus: #6366f1;
+    --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 12px 24px -4px rgba(15, 23, 42, 0.15), 0 4px 8px -2px rgba(15, 23, 42, 0.1);
+    --glass-bg: #ffffff;
+    --glass-border: #cbd5e1;
+  }
+
+  body {
+    font-family: 'Sarabun', 'Inter', sans-serif;
+    background-color: var(--bg-light);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* Premium High-Contrast Header Navigation */
+  .navbar-premium {
+    background: #ffffff !important;
+    border-bottom: 2px solid #e2e8f0 !important;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+  }
+
+  .navbar-brand-premium {
+    font-weight: 800;
+    font-size: 1.35rem;
+    color: var(--primary-dark) !important;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: -0.3px;
+  }
+
+  .navbar-logo {
+    width: 42px;
+    height: 42px;
+    display: inline-block;
+    vertical-align: middle;
+    filter: drop-shadow(0 2px 6px rgba(67, 56, 202, 0.25));
+    object-fit: contain;
+  }
+
+  /* High-Contrast Navigation Buttons */
+  .btn-nav {
+    border-radius: 10px !important;
+    padding: 7px 16px !important;
+    font-weight: 700 !important;
+    font-size: 0.92rem !important;
+    color: #1e293b !important;
+    background-color: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    transition: all 0.2s ease-in-out !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  }
+
+  .btn-nav:hover {
+    background-color: #eef2ff !important;
+    color: #3730a3 !important;
+    border-color: #818cf8 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(67, 56, 202, 0.15) !important;
+  }
+
+  .btn-nav.active {
+    background: linear-gradient(135deg, #4338ca 0%, #312e81 100%) !important;
+    color: #ffffff !important;
+    border: 1.5px solid #312e81 !important;
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.35) !important;
+  }
+  .btn-nav.active i, .btn-nav.active span {
+    color: #ffffff !important;
+  }
+
+  /* User Badge & Actions */
+  #user-badge {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1.5px solid #cbd5e1 !important;
+    font-weight: 700 !important;
+    font-size: 0.88rem !important;
+    padding: 7px 14px !important;
+    border-radius: 10px !important;
+  }
+
+  .btn-change-pass {
+    background: #fffbeb !important;
+    color: #92400e !important;
+    border: 1.5px solid #fcd34d !important;
+    font-weight: 700 !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+    padding: 7px 14px !important;
+    transition: all 0.2s ease;
+  }
+  .btn-change-pass:hover {
+    background: #fef3c7 !important;
+    color: #78350f !important;
+    border-color: #f59e0b !important;
+  }
+
+  .btn-logout {
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+    border: 1.5px solid #fca5a5 !important;
+    font-weight: 700 !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+    padding: 7px 14px !important;
+    transition: all 0.2s ease;
+  }
+  .btn-logout:hover {
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+    border-color: #ef4444 !important;
+  }
+
+  /* Hero Section */
+  .hero-section {
+    background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%) !important;
+    color: #ffffff !important;
+    padding: 40px 0 !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.15) !important;
+  }
+
+  .hero-section h1 {
+    font-weight: 800 !important;
+    color: #ffffff !important;
+    letter-spacing: -0.5px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  .hero-section p {
+    color: #c7d2fe !important;
+    font-weight: 500 !important;
+  }
+
+  /* High-Contrast Card & Containers */
+  .glass-card {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .glass-card:hover {
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1) !important;
+  }
+
+  /* High-Contrast Search Sidebar */
+  .filter-label {
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    font-size: 0.92rem !important;
+    margin-bottom: 6px !important;
+  }
+
+  .form-select, .form-control {
+    border: 1.5px solid #94a3b8 !important;
+    color: #0f172a !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+    background-color: #ffffff !important;
+  }
+
+  .form-select:focus, .form-control:focus {
+    border-color: #4338ca !important;
+    box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.2) !important;
+    color: #0f172a !important;
+  }
+
+  /* Question Cards */
+  .question-card {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 14px !important;
+    overflow: hidden !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+    transition: all 0.25s ease-in-out !important;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .question-card:hover {
+    border-color: #6366f1 !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
+  }
+
+  .question-card.selected {
+    border: 2.5px solid #4338ca !important;
+    background-color: #faf5ff !important;
+    box-shadow: 0 8px 24px rgba(67, 56, 202, 0.2) !important;
+  }
+
+  .question-img-container {
+    background-color: #ffffff !important;
+    border-bottom: 1.5px solid #e2e8f0 !important;
+    padding: 16px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 220px !important;
+    max-height: 380px !important;
+    overflow: hidden !important;
+  }
+
+  .question-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: transform 0.3s ease;
+  }
+
+  .badge-meta {
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    letter-spacing: 0.2px;
+  }
+
+  /* Progress bar and Loading overlays */
+  .overlay-loader {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.8);
+    backdrop-filter: blur(6px);
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+  }
+
+  .spinner-premium {
+    width: 50px;
+    height: 50px;
+    border: 4px solid rgba(255, 255, 255, 0.2);
+    border-top: 4px solid #6366f1;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Canvas Editor for Bounding Boxes (Admin View) */
+  #pdf-canvas-container, #sol-pdf-canvas-container {
+    max-height: 650px;
+    overflow: auto;
+    border: 2px dashed #94a3b8;
+    border-radius: 12px;
+    background: #334155;
+    position: relative;
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    margin: 0 auto;
+  }
+
+  #pdf-canvas, #sol-pdf-canvas {
+    display: block;
+  }
+
+  /* Overlay bounding boxes */
+  .bbox-overlay {
+    position: absolute;
+    border: 2px solid #6366f1;
+    background-color: rgba(99, 102, 241, 0.2);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  .bbox-overlay:hover {
+    background-color: rgba(99, 102, 241, 0.35);
+    border-color: #4f46e5;
+  }
+
+  .bbox-overlay.active {
+    border: 3px dashed #7c3aed;
+    background-color: rgba(124, 58, 237, 0.3);
+  }
+
+  .bbox-overlay.verified {
+    border: 2px solid #10b981;
+    background-color: rgba(16, 185, 129, 0.15);
+  }
+
+  .bbox-overlay.verified.active {
+    border: 3px dashed #7c3aed;
+    background-color: rgba(124, 58, 237, 0.25);
+  }
+</style>
