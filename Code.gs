@@ -163,6 +163,18 @@ function handleApiRequest(action, payload, args, authUser, authPass) {
       case 'getBlueprintAuditSummary':
         result = getBlueprintAuditSummary(authUser, authPass);
         break;
+      case 'getMissingSolutionsSummary':
+        result = getMissingSolutionsSummary(authUser, authPass);
+        break;
+      case 'batchGenerateMissingSolutionsWithAI':
+        result = batchGenerateMissingSolutionsWithAI(authUser, authPass, args[0] || payload.criteria, args[1] || payload.maxBatchSize);
+        break;
+      case 'getAutoSolutionTriggerStatus':
+        result = getAutoSolutionTriggerStatus(authUser, authPass);
+        break;
+      case 'toggleAutoSolutionTrigger':
+        result = toggleAutoSolutionTrigger(authUser, authPass, args[0] !== undefined ? args[0] : payload.enable, args[1] || payload.options);
+        break;
 
       // Admin Settings & Logs
       case 'getGeminiApiKey':
@@ -913,10 +925,22 @@ function batchUpdateAnswers(adminUser, adminPass, criteria, answers) {
 }
 
 /**
+ * Gets current search cache epoch so DB updates invalidate cached search results immediately.
+ */
+function getSearchCacheEpoch_() {
+  try {
+    return CacheService.getScriptCache().get('sq_epoch') || '1';
+  } catch (e) {
+    return '1';
+  }
+}
+
+/**
  * Builds a UTF-8 safe SHA-256 cache key for filter-only search criteria.
  */
 function buildSearchCacheKey_(criteria) {
   const canonical = {
+    ep: getSearchCacheEpoch_(),
     g: String((criteria && criteria.grade) || '').trim(),
     s: String((criteria && criteria.subject) || '').trim(),
     y: String((criteria && criteria.year) || '').trim(),
@@ -939,11 +963,13 @@ function buildSearchCacheKey_(criteria) {
 }
 
 /**
- * Invalidates the cached search filter options after database mutations.
+ * Invalidates the cached search filter options and search query results after database mutations.
  */
 function invalidateSearchFilterCache_() {
   try {
-    CacheService.getScriptCache().remove('filters_all_v2');
+    const cache = CacheService.getScriptCache();
+    cache.remove('filters_all_v2');
+    cache.put('sq_epoch', String(Date.now()), 21600);
   } catch (e) {}
 }
 
@@ -1508,6 +1534,229 @@ function getBlueprintAuditSummary(adminUserOrToken, adminPassOrNull) {
         subjectStats: subjectStats
       }
     };
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/* ==========================================================================
+   BATCH AI DETAILED SOLUTION GENERATOR & AUTO-TRIGGER ENDPOINTS
+   ========================================================================== */
+
+/**
+ * Returns audit summary of solvable questions with vs without detailed solutions. (Requires Admin)
+ */
+function getMissingSolutionsSummary(adminUserOrToken, adminPassOrNull) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    return JSON.parse(JSON.stringify(ImportEngine.getMissingSolutionsSummary()));
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Batch-generates detailed Thai solutions for questions missing them. (Requires Admin)
+ */
+function batchGenerateMissingSolutionsWithAI(adminUserOrToken, adminPassOrNull, criteria, maxBatchSize) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    const result = ImportEngine.batchGenerateMissingSolutions(criteria || {}, maxBatchSize || 10);
+    if (result && result.updatedCount > 0) {
+      invalidateSearchFilterCache_();
+    }
+    try {
+      DBManager.logActivity(
+        adminUserOrToken,
+        'BATCH_AI_SOLUTION',
+        `สร้างเฉลยละเอียดด้วย AI: ประมวลผล ${result.totalProcessed} ข้อ (สำเร็จ ${result.updatedCount} ข้อ, เหลืออีก ~${result.remainingEstimate} ข้อ)`
+      );
+    } catch (logErr) {}
+    return JSON.parse(JSON.stringify(result));
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Scheduled / standalone GAS handler to fill missing detailed solutions automatically in batches.
+ * Deletes its own trigger automatically once all eligible questions have been filled.
+ */
+function autoFillMissingSolutionsBatch() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    console.log('[Auto Solution Batch] Previous run still in progress; skipping this tick.');
+    return { success: true, skipped: true, reason: 'locked' };
+  }
+
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const rawOpts = props.getProperty('AUTO_SOL_OPTIONS');
+    let opts = {
+      batchSize: 10,
+      updateAnswer: true,
+      includeImageOnlySolutions: false,
+      grade: '',
+      subject: '',
+      year: ''
+    };
+    if (rawOpts) {
+      try {
+        opts = { ...opts, ...JSON.parse(rawOpts) };
+      } catch (parseErr) {}
+    }
+
+    const result = ImportEngine.batchGenerateMissingSolutions(opts, opts.batchSize || 10);
+    if (result && result.updatedCount > 0) {
+      invalidateSearchFilterCache_();
+    }
+
+    try {
+      DBManager.logActivity(
+        'SYSTEM_AUTO_AI',
+        'AUTO_SOLUTION_BATCH',
+        `สร้างเฉลยอัตโนมัติ: สำเร็จ ${result.updatedCount}/${result.totalProcessed} ข้อ (ล้มเหลว ${result.failedCount} ข้อ, คงเหลือ ~${result.remainingEstimate} ข้อ)`
+      );
+    } catch (logErr) {}
+
+    if (result.totalEligibleBefore === 0 || (result.remainingEstimate === 0 && result.failedCount === 0)) {
+      stopAutoSolutionTrigger();
+      try {
+        const botToken = props.getProperty('TELEGRAM_BOT_TOKEN');
+        const chatId = props.getProperty('TELEGRAM_CHAT_ID');
+        if (botToken && chatId) {
+          UrlFetchApp.fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+            method: 'post',
+            contentType: 'application/json',
+            payload: JSON.stringify({
+              chat_id: chatId,
+              text: '✅ <b>ระบบสร้างเฉลยละเอียด AI อัตโนมัติทำงานครบทุกข้อแล้ว</b>\nระบบได้ปิด Trigger อัตโนมัติเรียบร้อยครับ',
+              parse_mode: 'HTML'
+            }),
+            muteHttpExceptions: true
+          });
+        }
+      } catch (tgErr) {}
+    }
+
+    return result;
+  } catch (e) {
+    console.error('[Auto Solution Batch Failed] ' + e.toString());
+    return { success: false, error: e.toString() };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * Creates a 10-minute Time-Driven Trigger for autoFillMissingSolutionsBatch.
+ * Can also be run directly from the Apps Script Editor.
+ */
+function setupAutoSolutionTrigger(options) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const cleanOpts = {
+      batchSize: Math.min(Math.max(parseInt((options && options.batchSize) || 10, 10) || 10, 1), 20),
+      updateAnswer: options && options.updateAnswer !== undefined ? Boolean(options.updateAnswer) : true,
+      includeImageOnlySolutions: Boolean(options && options.includeImageOnlySolutions),
+      grade: String((options && options.grade) || '').trim(),
+      subject: String((options && options.subject) || '').trim(),
+      year: String((options && options.year) || '').trim()
+    };
+    props.setProperty('AUTO_SOL_OPTIONS', JSON.stringify(cleanOpts));
+
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === 'autoFillMissingSolutionsBatch') {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+
+    ScriptApp.newTrigger('autoFillMissingSolutionsBatch')
+      .timeBased()
+      .everyMinutes(10)
+      .create();
+
+    return {
+      success: true,
+      active: true,
+      intervalMinutes: 10,
+      options: cleanOpts,
+      message: 'เปิดใช้งาน Trigger สร้างเฉลยละเอียด AI อัตโนมัติทุก 10 นาทีเรียบร้อยแล้ว (จะหยุดเองเมื่อครบทุกข้อ)'
+    };
+  } catch (e) {
+    console.error('setupAutoSolutionTrigger failed: ' + e.toString());
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Deletes all triggers for autoFillMissingSolutionsBatch.
+ */
+function stopAutoSolutionTrigger() {
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    let removed = 0;
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === 'autoFillMissingSolutionsBatch') {
+        ScriptApp.deleteTrigger(triggers[i]);
+        removed++;
+      }
+    }
+    return {
+      success: true,
+      active: false,
+      removed: removed,
+      message: 'ปิดการทำงาน Trigger สร้างเฉลยละเอียด AI อัตโนมัติแล้ว'
+    };
+  } catch (e) {
+    console.error('stopAutoSolutionTrigger failed: ' + e.toString());
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Returns whether the 10-minute auto-solution trigger is active and its saved options. (Requires Admin)
+ */
+function getAutoSolutionTriggerStatus(adminUserOrToken, adminPassOrNull) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    const triggers = ScriptApp.getProjectTriggers();
+    const active = triggers.some(t => t.getHandlerFunction() === 'autoFillMissingSolutionsBatch');
+    const rawOpts = PropertiesService.getScriptProperties().getProperty('AUTO_SOL_OPTIONS');
+    let options = null;
+    if (rawOpts) {
+      try { options = JSON.parse(rawOpts); } catch (e) {}
+    }
+    return { success: true, active: active, options: options };
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Enables or disables the 10-minute background auto-solution trigger. (Requires Admin)
+ */
+function toggleAutoSolutionTrigger(adminUserOrToken, adminPassOrNull, enable, options) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    const res = enable ? setupAutoSolutionTrigger(options || {}) : stopAutoSolutionTrigger();
+    try {
+      DBManager.logActivity(
+        adminUserOrToken,
+        'AUTO_SOLUTION_TRIGGER',
+        enable ? 'เปิดใช้งาน Trigger สร้างเฉลยละเอียด AI ทุก 10 นาที' : 'ปิดใช้งาน Trigger สร้างเฉลยละเอียด AI'
+      );
+    } catch (logErr) {}
+    return res;
   } catch (e) {
     return { success: false, error: e.toString() };
   }

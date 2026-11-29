@@ -226,6 +226,53 @@ var ImportEngine = (function() {
     throw new Error(`ประมวลผล Gemini AI ล้มเหลว (คีย์และโมเดลทั้งหมดเกิดข้อผิดพลาด): ${lastError ? lastError.message : 'Unknown Error'}`);
   }
 
+  /**
+   * Returns true if the question already has valid detailed solution text.
+   */
+  function hasValidSolutionText_(q) {
+    const s = String((q && q.DetailedSolution) || '').trim();
+    if (!s || s === '-') return false;
+    const lower = s.toLowerCase();
+    return lower !== 'undefined' && lower !== 'null';
+  }
+
+  /**
+   * Returns true if the question already has a valid solution image Drive ID.
+   */
+  function hasValidSolutionImage_(q) {
+    const id = String((q && q.SolutionImage) || '').trim();
+    if (!id || id.length < 19) return false;
+    const lower = id.toLowerCase();
+    return lower !== 'undefined' && lower !== 'null';
+  }
+
+  /**
+   * Returns true if the question has content (image or OCR text) that AI can solve.
+   */
+  function isSolvableQuestion_(q) {
+    if (!q) return false;
+    const ocr = String(q.OCRText || '').trim();
+    if (ocr.indexOf('ถูกลบแล้ว') !== -1) return false;
+    const imgId = String(q.QuestionImage || '').trim();
+    const imgLower = imgId.toLowerCase();
+    const hasImg = imgId.length >= 15 && imgLower !== 'undefined' && imgLower !== 'null';
+    const hasOcr = ocr.length > 0 && ocr.indexOf('(รอนำเข้าเนื้อหาข้อสอบ') === -1;
+    return hasImg || hasOcr;
+  }
+
+  /**
+   * Normalizes an answer choice string (e.g., 1/ก -> A, 2/ข -> B, 3/ค -> C, 4/ง -> D).
+   */
+  function normalizeAnswerChoice_(ans) {
+    const raw = String(ans || '').trim().toUpperCase();
+    if (!raw) return '';
+    if (raw === '1' || raw === 'ก') return 'A';
+    if (raw === '2' || raw === 'ข') return 'B';
+    if (raw === '3' || raw === 'ค') return 'C';
+    if (raw === '4' || raw === 'ง') return 'D';
+    return raw;
+  }
+
   return {
     /**
      * Initializes the folder structure and returns folder metadata.
@@ -632,6 +679,201 @@ TASK:
         totalEligible: targetList.length,
         totalProcessed: batchToProcess.length,
         updatedCount: updatedCount,
+        results: results
+      };
+    },
+
+    /**
+     * Audits all solvable questions and summarizes how many have/lack detailed solutions.
+     */
+    getMissingSolutionsSummary: function() {
+      const allQuestions = DBManager.getAllQuestions() || [];
+      const solvable = allQuestions.filter(isSolvableQuestion_);
+
+      let withSolutionCount = 0;
+      let missingCount = 0;
+      let imageOnlyCount = 0;
+      const groupMap = {};
+
+      solvable.forEach(q => {
+        const hasText = hasValidSolutionText_(q);
+        const hasImg = hasValidSolutionImage_(q);
+        const hasAny = hasText || hasImg;
+
+        if (hasAny) {
+          withSolutionCount++;
+        } else {
+          missingCount++;
+        }
+        if (!hasText && hasImg) {
+          imageOnlyCount++;
+        }
+
+        const grade = String(q.Grade || '').trim() || 'ไม่ระบุ';
+        const subject = String(q.Subject || '').trim() || 'ไม่ระบุ';
+        const key = `${grade}||${subject}`;
+        if (!groupMap[key]) {
+          groupMap[key] = {
+            grade: grade,
+            subject: subject,
+            total: 0,
+            withSolution: 0,
+            missing: 0,
+            imageOnly: 0
+          };
+        }
+        groupMap[key].total++;
+        if (hasAny) groupMap[key].withSolution++;
+        else groupMap[key].missing++;
+        if (!hasText && hasImg) groupMap[key].imageOnly++;
+      });
+
+      const breakdown = Object.values(groupMap).sort((a, b) => {
+        const gCmp = a.grade.localeCompare(b.grade, 'th');
+        if (gCmp !== 0) return gCmp;
+        return a.subject.localeCompare(b.subject, 'th');
+      });
+
+      const totalQuestions = solvable.length;
+      const completionPercentage = totalQuestions > 0 ? Math.round((withSolutionCount / totalQuestions) * 100) : 0;
+
+      return {
+        success: true,
+        summary: {
+          totalQuestions: totalQuestions,
+          withSolutionCount: withSolutionCount,
+          missingCount: missingCount,
+          imageOnlyCount: imageOnlyCount,
+          completionPercentage: completionPercentage,
+          breakdown: breakdown
+        }
+      };
+    },
+
+    /**
+     * Batch-generates detailed Thai solutions for questions missing them using Gemini AI.
+     * Supports verifying/updating answers and respects a 4-minute GAS runtime budget.
+     */
+    batchGenerateMissingSolutions: function(filterCriteria, maxBatchSize) {
+      filterCriteria = filterCriteria || {};
+      maxBatchSize = Math.min(Math.max(parseInt(maxBatchSize, 10) || 10, 1), 25);
+
+      const updateAnswer = filterCriteria.updateAnswer !== false;
+      const includeImageOnlySolutions = Boolean(filterCriteria.includeImageOnlySolutions);
+      const skipIds = new Set(Array.isArray(filterCriteria.skipQuestionIds) ? filterCriteria.skipQuestionIds : []);
+
+      const allQuestions = DBManager.getAllQuestions() || [];
+      let targetList = allQuestions.filter(q => {
+        if (!isSolvableQuestion_(q)) return false;
+        if (skipIds.has(q.QuestionID)) return false;
+        if (hasValidSolutionText_(q)) return false;
+        if (!includeImageOnlySolutions && hasValidSolutionImage_(q)) return false;
+        return true;
+      });
+
+      if (filterCriteria.grade) {
+        const cg = String(filterCriteria.grade).trim().toLowerCase();
+        targetList = targetList.filter(q => String(q.Grade || '').trim().toLowerCase() === cg);
+      }
+      if (filterCriteria.subject) {
+        const cs = String(filterCriteria.subject).trim().toLowerCase();
+        targetList = targetList.filter(q => String(q.Subject || '').trim().toLowerCase() === cs);
+      }
+      if (filterCriteria.year) {
+        const cy = String(filterCriteria.year).trim();
+        targetList = targetList.filter(q => String(q.Year || '').trim() === cy);
+      }
+
+      const batchToProcess = targetList.slice(0, maxBatchSize);
+      const startTime = Date.now();
+      const MAX_RUNTIME_MS = 240000;
+
+      let processedCount = 0;
+      let updatedCount = 0;
+      let failedCount = 0;
+      let stoppedByTimeBudget = false;
+      const results = [];
+
+      for (let i = 0; i < batchToProcess.length; i++) {
+        if (i > 0 && (Date.now() - startTime) > MAX_RUNTIME_MS) {
+          stoppedByTimeBudget = true;
+          break;
+        }
+
+        const q = batchToProcess[i];
+        processedCount++;
+
+        try {
+          const aiRes = this.generateDetailedSolution(q);
+          const detailedText = aiRes && aiRes.detailedSolution ? String(aiRes.detailedSolution).trim() : '';
+
+          if (!detailedText) {
+            throw new Error('AI ไม่ได้ส่งข้อความเฉลยละเอียดกลับมา');
+          }
+
+          const updateFields = {
+            DetailedSolution: detailedText
+          };
+
+          const aiAns = normalizeAnswerChoice_(aiRes.answer);
+          const oldAns = normalizeAnswerChoice_(q.Answer);
+          if (aiAns && (updateAnswer || !oldAns)) {
+            updateFields.Answer = aiAns;
+          }
+
+          if (!String(q.Topic || '').trim() && aiRes.topic) updateFields.Topic = aiRes.topic;
+          if (!String(q.Subtopic || '').trim() && aiRes.subtopic) updateFields.Subtopic = aiRes.subtopic;
+          if (!String(q.LearningStandard || '').trim() && aiRes.learningStandard) updateFields.LearningStandard = aiRes.learningStandard;
+          if (!String(q.Indicator || '').trim() && aiRes.indicator) updateFields.Indicator = aiRes.indicator;
+          if (!String(q.Difficulty || '').trim() && aiRes.difficulty) updateFields.Difficulty = aiRes.difficulty;
+          if (!String(q.Bloom || '').trim() && aiRes.bloom) updateFields.Bloom = aiRes.bloom;
+
+          const dbUpdated = DBManager.updateQuestion(q.QuestionID, updateFields);
+          if (!dbUpdated) {
+            throw new Error('ไม่สามารถบันทึกข้อมูลลงชีต Questions ได้');
+          }
+
+          updatedCount++;
+          const finalAns = updateFields.Answer || oldAns || '-';
+          results.push({
+            questionId: q.QuestionID,
+            grade: q.Grade || '',
+            subject: q.Subject || '',
+            year: q.Year || '',
+            questionNumber: q.QuestionNumber || '',
+            oldAnswer: oldAns || '-',
+            newAnswer: finalAns,
+            answerChanged: Boolean(updateFields.Answer && oldAns && oldAns !== updateFields.Answer),
+            preview: detailedText.substring(0, 120),
+            status: 'success'
+          });
+        } catch (itemErr) {
+          failedCount++;
+          console.error(`Failed to generate solution for ${q.QuestionID}: ` + itemErr.toString());
+          results.push({
+            questionId: q.QuestionID,
+            grade: q.Grade || '',
+            subject: q.Subject || '',
+            year: q.Year || '',
+            questionNumber: q.QuestionNumber || '',
+            status: 'error',
+            error: itemErr.toString()
+          });
+        }
+
+        if (i < batchToProcess.length - 1) {
+          Utilities.sleep(800);
+        }
+      }
+
+      return {
+        success: true,
+        totalEligibleBefore: targetList.length,
+        totalProcessed: processedCount,
+        updatedCount: updatedCount,
+        failedCount: failedCount,
+        remainingEstimate: Math.max(0, targetList.length - updatedCount),
+        stoppedByTimeBudget: stoppedByTimeBudget,
         results: results
       };
     },

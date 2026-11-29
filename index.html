@@ -2745,8 +2745,11 @@
             <button type="button" class="btn btn-outline-danger w-100 py-2 fw-bold mb-2" id="delete-set-btn" onclick="deleteCurrentFilteredSet()" style="display: none;">
               <i class="fa-solid fa-trash-can me-2"></i> ลบข้อสอบทั้งชุดที่ค้นพบ
             </button>
-            <button type="button" class="btn btn-warning w-100 py-2 fw-bold mb-3 shadow-sm text-dark" onclick="openBatchRealignModal()" style="background: linear-gradient(135deg, #fef08a 0%, #facc15 100%); border: 1px solid #eab308;">
+            <button type="button" class="btn btn-warning w-100 py-2 fw-bold mb-2 shadow-sm text-dark" onclick="openBatchRealignModal()" style="background: linear-gradient(135deg, #fef08a 0%, #facc15 100%); border: 1px solid #eab308;">
               <i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i> ⚡ ปรับปรุงตัวชี้วัดตาม Blueprint 2569
+            </button>
+            <button type="button" class="btn btn-success w-100 py-2 fw-bold mb-3 shadow-sm text-white" onclick="openBatchSolutionModal()" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: 1px solid #047857;">
+              <i class="fa-solid fa-sparkles me-1"></i> ✨ สร้างเฉลยละเอียดอัตโนมัติ (AI Batch)
             </button>
 
             <hr class="my-3">
@@ -3141,6 +3144,191 @@
             <tbody id="batch-realign-results-tbody">
               <tr>
                 <td colspan="5" class="text-center py-4 text-muted">กดปุ่ม "เริ่มรัน AI Batch Re-align" เพื่อเริ่มวิเคราะห์และปรับปรุงข้อมูล</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer bg-white">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Batch AI Detailed Solution Generator Modal -->
+<div class="modal fade" id="batchSolutionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, #059669 0%, #047857 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-book-open-reader fa-lg text-warning"></i>
+          <div>
+            <h5 class="modal-title fw-bold mb-0">ระบบสร้างเฉลยละเอียดอัตโนมัติด้วย AI (Batch Solution Generator)</h5>
+            <div class="small text-white-50">ตรวจสอบข้อที่ยังไม่มีเฉลยละเอียด พร้อมให้ Gemini AI วิเคราะห์วิธีทำและตรวจคำตอบให้อัตโนมัติ</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4 bg-light">
+        <!-- Missing Solutions Health Summary Card -->
+        <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
+          <div class="card-body p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-clipboard-check text-success me-1"></i> สถานะเฉลยละเอียดในคลังข้อสอบ:</h6>
+              <button type="button" class="btn btn-sm btn-outline-success fw-bold" onclick="runMissingSolutionsAudit()">
+                <i class="fa-solid fa-arrows-rotate me-1"></i> ตรวจสอบจำนวนล่าสุด
+              </button>
+            </div>
+
+            <div class="row text-center g-2">
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ข้อสอบที่พร้อมเฉลยทั้งหมด</div>
+                  <div class="h5 fw-bold text-primary mb-0" id="sol-audit-total-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">มีเฉลยแล้ว</div>
+                  <div class="h5 fw-bold text-success mb-0" id="sol-audit-with-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ยังไม่มีเฉลยละเอียด</div>
+                  <div class="h5 fw-bold text-danger mb-0" id="sol-audit-missing-q">- ข้อ</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 border rounded bg-white">
+                  <div class="small text-muted fw-bold">ความสมบูรณ์</div>
+                  <div class="h5 fw-bold text-warning mb-0" id="sol-audit-percent">- %</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="sol-audit-breakdown" class="mt-3 d-flex flex-wrap gap-2 small"></div>
+          </div>
+        </div>
+
+        <!-- Filter & Batch Controls -->
+        <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
+          <div class="card-header bg-white fw-bold pt-3 px-3 border-0">
+            <i class="fa-solid fa-sliders text-success me-1"></i> ตั้งค่าขอบเขตการสร้างเฉลยละเอียดด้วย AI:
+          </div>
+          <div class="card-body p-3 pt-1">
+            <div class="row g-2 mb-3">
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">ระดับชั้น</label>
+                <select class="form-select form-select-sm" id="batch-sol-grade">
+                  <option value="">ทุกระดับชั้น</option>
+                  <option value="ป.6">ประถมศึกษาปีที่ 6 (ป.6)</option>
+                  <option value="ม.3">มัธยมศึกษาปีที่ 3 (ม.3)</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">วิชา</label>
+                <select class="form-select form-select-sm" id="batch-sol-subject">
+                  <option value="">ทุกวิชา</option>
+                  <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                  <option value="วิทยาศาสตร์">วิทยาศาสตร์</option>
+                  <option value="ภาษาไทย">ภาษาไทย</option>
+                  <option value="ภาษาอังกฤษ">ภาษาอังกฤษ</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">ปีการศึกษา</label>
+                <input type="number" class="form-control form-control-sm" id="batch-sol-year" placeholder="ทุกปี">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-bold small">ขนาดชุดต่อรอบ (Batch Size)</label>
+                <select class="form-select form-select-sm" id="batch-sol-size">
+                  <option value="5">5 ข้อ / รอบ</option>
+                  <option value="10" selected>10 ข้อ / รอบ (แนะนำ)</option>
+                  <option value="15">15 ข้อ / รอบ</option>
+                  <option value="20">20 ข้อ / รอบ</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-4 mb-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="batch-sol-update-answer" checked>
+                <label class="form-check-label small fw-bold" for="batch-sol-update-answer">
+                  ให้ AI ตรวจและปรับคำตอบ (A/B/C/D) ใหม่ด้วยหากพบว่าไม่ตรง
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="batch-sol-include-img-only">
+                <label class="form-check-label small fw-bold" for="batch-sol-include-img-only">
+                  สร้างข้อความเฉลยเพิ่มให้ข้อที่มีแต่รูปภาพเฉลยด้วย
+                </label>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-success fw-bold px-3 py-2" id="btn-start-batch-sol" onclick="executeBatchSolutions(false)">
+                <i class="fa-solid fa-play me-1"></i> สร้างเฉลย 1 ชุด
+              </button>
+              <button type="button" class="btn btn-success fw-bold px-4 py-2 shadow-sm" id="btn-start-auto-sol" onclick="executeBatchSolutions(true)">
+                <i class="fa-solid fa-forward-fast me-1"></i> รันต่อเนื่องอัตโนมัติจนครบ
+              </button>
+              <button type="button" class="btn btn-danger fw-bold px-3 py-2 d-none" id="btn-stop-auto-sol" onclick="stopBatchSolutionLoop()">
+                <i class="fa-solid fa-stop me-1"></i> หยุดรันต่อเนื่อง
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background GAS Auto-Trigger Card -->
+        <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px; border-left: 4px solid #6366f1 !important;">
+          <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+              <div class="fw-bold text-dark d-flex align-items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                <span>รันเบื้องหลังอัตโนมัติใน Apps Script (ทุก 10 นาทีจนครบ)</span>
+                <span class="badge bg-secondary" id="auto-sol-trigger-badge">กำลังตรวจสอบ...</span>
+              </div>
+              <div class="small text-muted mt-1">
+                เหมาะสำหรับปิดหน้าจอทิ้งไว้ ระบบจะทยอยสร้างเฉลยให้รอบละชุดทุก 10 นาที และปิดตัวเองอัตโนมัติเมื่อครบทุกข้อ
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-primary fw-bold px-3" id="btn-enable-auto-sol-trigger" onclick="toggleAutoSolutionBgTrigger(true)">
+                <i class="fa-solid fa-bolt me-1"></i> เปิดรันเบื้องหลังอัตโนมัติ
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger fw-bold px-3 d-none" id="btn-disable-auto-sol-trigger" onclick="toggleAutoSolutionBgTrigger(false)">
+                <i class="fa-solid fa-power-off me-1"></i> ปิดรันเบื้องหลัง
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress & Logs -->
+        <div id="batch-sol-progress-container" class="d-none mb-3">
+          <div class="fw-bold small mb-1 text-dark" id="batch-sol-status-text">กำลังประมวลผล...</div>
+          <div class="progress mb-2" style="height: 22px;">
+            <div id="batch-sol-progressbar" class="progress-bar progress-bar-striped progress-bar-animated bg-success fw-bold" style="width: 0%;">0%</div>
+          </div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="table-responsive bg-white border rounded shadow-sm">
+          <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.84rem;">
+            <thead class="table-light">
+              <tr>
+                <th width="16%">รหัสข้อสอบ</th>
+                <th width="14%">วิชา / ชั้น / ปี</th>
+                <th width="16%">คำตอบ (เดิม → ใหม่)</th>
+                <th width="40%">ตัวอย่างเฉลยละเอียดที่สร้าง</th>
+                <th width="14%" class="text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="batch-sol-results-tbody">
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">กดปุ่ม "สร้างเฉลย 1 ชุด" หรือ "รันต่อเนื่องอัตโนมัติจนครบ" เพื่อเริ่มสร้างเฉลยละเอียด</td>
               </tr>
             </tbody>
           </table>
@@ -4842,6 +5030,263 @@
       notify('ข้อผิดพลาด', err.toString(), 'error');
     } finally {
       btn.disabled = false;
+    }
+  };
+
+  /**
+   * Opens the Batch AI Detailed Solution Generator Modal.
+   */
+  window.openBatchSolutionModal = function() {
+    const modalEl = document.getElementById('batchSolutionModal');
+    if (modalEl && modalEl.parentElement !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    if (modalEl) {
+      const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalInstance.show();
+      runMissingSolutionsAudit();
+    }
+  };
+
+  /**
+   * Checks how many solvable questions currently lack detailed solutions and refreshes background trigger state.
+   */
+  window.runMissingSolutionsAudit = async function() {
+    const totalEl = document.getElementById('sol-audit-total-q');
+    const withEl = document.getElementById('sol-audit-with-q');
+    const missingEl = document.getElementById('sol-audit-missing-q');
+    const pctEl = document.getElementById('sol-audit-percent');
+    const breakdownEl = document.getElementById('sol-audit-breakdown');
+
+    if (totalEl) totalEl.innerText = 'กำลังตรวจ...';
+    if (withEl) withEl.innerText = 'กำลังตรวจ...';
+    if (missingEl) missingEl.innerText = 'กำลังตรวจ...';
+    if (pctEl) pctEl.innerText = '...';
+
+    try {
+      const [sumRes, trigRes] = await Promise.all([
+        runBackend('getMissingSolutionsSummary'),
+        runBackend('getAutoSolutionTriggerStatus')
+      ]);
+
+      if (sumRes && sumRes.success && sumRes.summary) {
+        const s = sumRes.summary;
+        if (totalEl) totalEl.innerText = `${s.totalQuestions} ข้อ`;
+        if (withEl) withEl.innerText = `${s.withSolutionCount} ข้อ`;
+        if (missingEl) missingEl.innerText = `${s.missingCount} ข้อ`;
+        if (pctEl) pctEl.innerText = `${s.completionPercentage}%`;
+
+        if (breakdownEl) {
+          if (s.breakdown && s.breakdown.length > 0) {
+            breakdownEl.innerHTML = s.breakdown.map(b => {
+              const badgeClass = b.missing > 0 ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle';
+              return `<span class="badge ${badgeClass} px-2.5 py-1.5">${escapeHtml(b.grade)} ${escapeHtml(b.subject)}: ขาด ${b.missing}/${b.total} ข้อ</span>`;
+            }).join('');
+          } else {
+            breakdownEl.innerHTML = '<span class="text-muted">ไม่พบข้อมูลข้อสอบในคลัง</span>';
+          }
+        }
+      }
+
+      if (trigRes && trigRes.success) {
+        renderAutoSolutionTriggerState(trigRes.active);
+      }
+    } catch (e) {
+      console.error('runMissingSolutionsAudit failed: ' + e.toString());
+    }
+  };
+
+  function renderAutoSolutionTriggerState(isActive) {
+    const badge = document.getElementById('auto-sol-trigger-badge');
+    const enableBtn = document.getElementById('btn-enable-auto-sol-trigger');
+    const disableBtn = document.getElementById('btn-disable-auto-sol-trigger');
+    if (badge) {
+      badge.className = isActive ? 'badge bg-success' : 'badge bg-secondary';
+      badge.innerText = isActive ? 'กำลังทำงานอัตโนมัติ (ทุก 10 นาที)' : 'ปิดอยู่';
+    }
+    if (enableBtn) enableBtn.classList.toggle('d-none', !!isActive);
+    if (disableBtn) disableBtn.classList.toggle('d-none', !isActive);
+  }
+
+  let _stopBatchSolLoop = false;
+
+  window.stopBatchSolutionLoop = function() {
+    _stopBatchSolLoop = true;
+    const stopBtn = document.getElementById('btn-stop-auto-sol');
+    const statusText = document.getElementById('batch-sol-status-text');
+    if (stopBtn) stopBtn.disabled = true;
+    if (statusText) statusText.innerText = 'กำลังหยุดการทำงานหลังจบรอบปัจจุบัน...';
+  };
+
+  /**
+   * Runs AI Batch Detailed Solution Generation (single batch or continuous loop until complete).
+   */
+  window.executeBatchSolutions = async function(continuousMode) {
+    const grade = document.getElementById('batch-sol-grade').value;
+    const subject = document.getElementById('batch-sol-subject').value;
+    const year = document.getElementById('batch-sol-year').value;
+    const batchSize = parseInt(document.getElementById('batch-sol-size').value, 10) || 10;
+    const updateAnswer = document.getElementById('batch-sol-update-answer').checked;
+    const includeImageOnlySolutions = document.getElementById('batch-sol-include-img-only').checked;
+
+    const confirmRes = await Swal.fire({
+      title: continuousMode ? 'ยืนยันรันสร้างเฉลยต่อเนื่องจนครบ?' : 'ยืนยันสร้างเฉลยละเอียด AI 1 ชุด?',
+      text: continuousMode
+        ? `ระบบจะเรียก Gemini AI สร้างเฉลยละเอียดทีละ ${batchSize} ข้อต่อเนื่องจนครบทุกข้อที่ขาด (และตรวจแก้คำตอบ A/B/C/D อัตโนมัติตามตัวเลือก)`
+        : `ระบบจะเรียก Gemini AI สร้างเฉลยละเอียดสำหรับข้อสอบที่ยังไม่มีเฉลยจำนวน ${batchSize} ข้อ`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'เริ่มดำเนินการ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#059669'
+    });
+    if (!confirmRes.isConfirmed) return;
+
+    const btnSingle = document.getElementById('btn-start-batch-sol');
+    const btnAuto = document.getElementById('btn-start-auto-sol');
+    const btnStop = document.getElementById('btn-stop-auto-sol');
+    const progContainer = document.getElementById('batch-sol-progress-container');
+    const progBar = document.getElementById('batch-sol-progressbar');
+    const statusText = document.getElementById('batch-sol-status-text');
+    const tbody = document.getElementById('batch-sol-results-tbody');
+
+    _stopBatchSolLoop = false;
+    btnSingle.disabled = true;
+    btnAuto.disabled = true;
+    if (continuousMode) {
+      btnStop.classList.remove('d-none');
+      btnStop.disabled = false;
+    }
+
+    progContainer.classList.remove('d-none');
+    progBar.style.width = '10%';
+    progBar.innerText = 'กำลังเริ่มต้น...';
+    tbody.innerHTML = '';
+
+    const skipIds = [];
+    let totalUpdatedAll = 0;
+    let totalFailedAll = 0;
+    let initialMissingTotal = null;
+    let round = 0;
+
+    try {
+      while (true) {
+        round++;
+        if (_stopBatchSolLoop) break;
+
+        statusText.innerText = `รอบที่ ${round}: กำลังส่งข้อสอบให้ Gemini AI สร้างเฉลยละเอียด (ชุดละ ${batchSize} ข้อ)...`;
+        const criteria = {
+          grade: grade,
+          subject: subject,
+          year: year,
+          updateAnswer: updateAnswer,
+          includeImageOnlySolutions: includeImageOnlySolutions,
+          skipQuestionIds: skipIds
+        };
+
+        const res = await runBackend('batchGenerateMissingSolutionsWithAI', [criteria, batchSize]);
+        if (!res || !res.success) {
+          throw new Error((res && res.error) ? res.error : 'การประมวลผลล้มเหลว');
+        }
+
+        if (initialMissingTotal === null) {
+          initialMissingTotal = res.totalEligibleBefore || 0;
+        }
+
+        totalUpdatedAll += (res.updatedCount || 0);
+        totalFailedAll += (res.failedCount || 0);
+
+        if (res.results && res.results.length > 0) {
+          let batchRowsHtml = '';
+          res.results.forEach(r => {
+            if (r.status === 'success') {
+              const ansBadge = r.answerChanged
+                ? `<span class="badge bg-warning text-dark">${escapeHtml(r.oldAnswer)} → ${escapeHtml(r.newAnswer)}</span>`
+                : `<span class="badge bg-secondary">${escapeHtml(r.newAnswer || '-')}</span>`;
+              batchRowsHtml += `
+                <tr class="table-success">
+                  <td class="fw-bold">${escapeHtml(r.questionId)}</td>
+                  <td class="small">${escapeHtml(r.subject)} ${escapeHtml(r.grade)} ${r.year ? '(' + escapeHtml(r.year) + ')' : ''}</td>
+                  <td>${ansBadge}</td>
+                  <td class="small text-truncate" style="max-width: 280px;" title="${escapeHtml(r.preview || '')}">${escapeHtml(r.preview || '-')}</td>
+                  <td class="text-center"><span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>บันทึกแล้ว</span></td>
+                </tr>
+              `;
+            } else {
+              skipIds.push(r.questionId);
+              batchRowsHtml += `
+                <tr class="table-danger">
+                  <td class="fw-bold">${escapeHtml(r.questionId)}</td>
+                  <td class="small">${escapeHtml(r.subject)} ${escapeHtml(r.grade)}</td>
+                  <td colspan="2" class="text-danger small">${escapeHtml(r.error || 'เกิดข้อผิดพลาด')}</td>
+                  <td class="text-center"><span class="badge bg-danger">ล้มเหลว</span></td>
+                </tr>
+              `;
+            }
+          });
+          tbody.insertAdjacentHTML('afterbegin', batchRowsHtml);
+        } else if (round === 1) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">ไม่พบข้อสอบที่ขาดเฉลยละเอียดตามเงื่อนไขที่เลือก</td></tr>';
+        }
+
+        const pct = initialMissingTotal > 0
+          ? Math.min(100, Math.round(((totalUpdatedAll + skipIds.length) / initialMissingTotal) * 100))
+          : 100;
+        progBar.style.width = `${Math.max(pct, 10)}%`;
+        progBar.innerText = `${pct}%`;
+        statusText.innerText = `รอบที่ ${round} เสร็จสิ้น: สร้างเฉลยสำเร็จสะสม ${totalUpdatedAll} ข้อ (ล้มเหลว ${totalFailedAll} ข้อ, เหลืออีก ~${res.remainingEstimate} ข้อ)`;
+
+        if (!continuousMode || res.remainingEstimate <= 0 || res.totalProcessed === 0 || (res.updatedCount === 0 && res.failedCount === 0)) {
+          break;
+        }
+      }
+
+      progBar.style.width = '100%';
+      progBar.innerText = _stopBatchSolLoop ? 'หยุดการทำงานแล้ว' : 'เสร็จสมบูรณ์';
+      await runMissingSolutionsAudit();
+      notify(
+        _stopBatchSolLoop ? 'หยุดการทำงานชั่วคราว' : 'สร้างเฉลยละเอียดสำเร็จ',
+        `บันทึกเฉลยละเอียดเรียบร้อยแล้ว ${totalUpdatedAll} ข้อ` + (totalFailedAll > 0 ? ` (ข้ามข้อผิดพลาด ${totalFailedAll} ข้อ)` : ''),
+        totalUpdatedAll > 0 ? 'success' : 'info'
+      );
+    } catch (err) {
+      console.error(err);
+      statusText.innerText = 'เกิดข้อผิดพลาด: ' + err.toString();
+      notify('ข้อผิดพลาด', err.toString(), 'error');
+    } finally {
+      btnSingle.disabled = false;
+      btnAuto.disabled = false;
+      btnStop.classList.add('d-none');
+      btnStop.disabled = false;
+    }
+  };
+
+  /**
+   * Enables or disables the 10-minute background GAS trigger for automatic solution generation.
+   */
+  window.toggleAutoSolutionBgTrigger = async function(enable) {
+    const options = {
+      grade: document.getElementById('batch-sol-grade').value,
+      subject: document.getElementById('batch-sol-subject').value,
+      year: document.getElementById('batch-sol-year').value,
+      batchSize: parseInt(document.getElementById('batch-sol-size').value, 10) || 10,
+      updateAnswer: document.getElementById('batch-sol-update-answer').checked,
+      includeImageOnlySolutions: document.getElementById('batch-sol-include-img-only').checked
+    };
+
+    try {
+      showLoader(enable ? 'กำลังตั้งค่า Trigger รันเบื้องหลังใน Apps Script...' : 'กำลังปิด Trigger...');
+      const res = await runBackend('toggleAutoSolutionTrigger', [enable, options]);
+      hideLoader();
+      if (res && res.success) {
+        renderAutoSolutionTriggerState(res.active);
+        notify('อัปเดตสำเร็จ', res.message || 'บันทึกการตั้งค่าแล้ว', 'success');
+      } else {
+        throw new Error((res && res.error) ? res.error : 'ไม่สามารถตั้งค่า Trigger ได้');
+      }
+    } catch (e) {
+      hideLoader();
+      notify('เกิดข้อผิดพลาด', e.toString(), 'error');
     }
   };
 
