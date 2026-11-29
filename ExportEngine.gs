@@ -6,6 +6,7 @@
 
 var ExportEngine = (function() {
   const FOLDER_NAME_EXPORTS = '04_Exported_Exams';
+  const FONT_FAMILY = 'Sarabun';
 
   /**
    * Helper to get or create the exports folder.
@@ -59,12 +60,14 @@ var ExportEngine = (function() {
       body.setMarginBottom(36);
       body.setMarginLeft(36);
       body.setMarginRight(36);
+      body.setAttributes({ [DocumentApp.Attribute.FONT_FAMILY]: FONT_FAMILY });
 
       const maxContentWidth = 595.27 - 36 - 36; // 523.27 points
 
       // 3. Create Exam Header Block
       const headerTableStyle = {};
       headerTableStyle[DocumentApp.Attribute.BORDER_WIDTH] = 0;
+      headerTableStyle[DocumentApp.Attribute.FONT_FAMILY] = FONT_FAMILY;
       
       const headerTable = body.appendTable([
         [schoolName, ''],
@@ -74,27 +77,28 @@ var ExportEngine = (function() {
       
       // Style Header cells
       const row1 = headerTable.getRow(0);
-      row1.getCell(0).getChild(0).asParagraph().setFontSize(16).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
+      row1.getCell(0).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(18).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
+      row1.getCell(1).getChild(0).asParagraph().setFontFamily(FONT_FAMILY);
       
       const row2 = headerTable.getRow(1);
-      row2.getCell(0).getChild(0).asParagraph().setFontSize(14).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
-      row2.getCell(1).getChild(0).asParagraph().setFontSize(12).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+      row2.getCell(0).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(16).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
+      row2.getCell(1).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(14).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
 
       // Student info block table
       const infoTable = body.appendTable([
         ['ชื่อ-นามสกุล: ........................................................................', 'ชั้น: ............. เลขที่: .............']
       ]);
       infoTable.setAttributes(headerTableStyle);
-      infoTable.getRow(0).getCell(0).getChild(0).asParagraph().setFontSize(12);
-      infoTable.getRow(0).getCell(1).getChild(0).asParagraph().setFontSize(12).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+      infoTable.getRow(0).getCell(0).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(14);
+      infoTable.getRow(0).getCell(1).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(14).setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
 
       // Instructions block
       const instrPara = body.appendParagraph(instructions);
-      instrPara.setFontSize(11).setItalic(true).setSpacingBefore(12).setSpacingAfter(18);
+      instrPara.setFontFamily(FONT_FAMILY).setFontSize(13).setItalic(true).setSpacingBefore(12).setSpacingAfter(18);
       
       // Divider line
       const divider = body.appendParagraph('----------------------------------------------------------------------------------------------------------------------------------');
-      divider.setFontSize(8).setBold(false).setForegroundColor('#aaaaaa').setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+      divider.setFontFamily(FONT_FAMILY).setFontSize(8).setBold(false).setForegroundColor('#aaaaaa').setAlignment(DocumentApp.HorizontalAlignment.CENTER);
 
       // 4. Fetch Question Data and Insert Images
       const answerKey = []; // To store numbers & correct answers
@@ -115,7 +119,7 @@ var ExportEngine = (function() {
 
         // Add spacing & question label
         const qLabel = body.appendParagraph(`ข้อที่ ${index + 1}.`);
-        qLabel.setFontSize(12).setBold(true).setSpacingBefore(12);
+        qLabel.setFontFamily(FONT_FAMILY).setFontSize(14).setBold(true).setSpacingBefore(12);
 
         // Fetch question crop image from Drive
         if (question.QuestionImage) {
@@ -137,10 +141,10 @@ var ExportEngine = (function() {
             docImage.getParent().asParagraph().setSpacingAfter(18);
           } catch (e) {
             console.error(`Failed to load image for question ${qId}: ${e.toString()}`);
-            body.appendParagraph(`[เกิดข้อผิดพลาดในการโหลดรูปภาพสำหรับข้อสอบข้อนี้: ${qId}]`).setForegroundColor('#ff0000');
+            body.appendParagraph(`[เกิดข้อผิดพลาดในการโหลดรูปภาพสำหรับข้อสอบข้อนี้: ${qId}]`).setFontFamily(FONT_FAMILY).setFontSize(12).setForegroundColor('#ff0000');
           }
         } else {
-          body.appendParagraph(`[ไม่มีไฟล์รูปภาพของข้อสอบ]`).setForegroundColor('#ff0000');
+          body.appendParagraph(`[ไม่มีไฟล์รูปภาพของข้อสอบ]`).setFontFamily(FONT_FAMILY).setFontSize(12).setForegroundColor('#ff0000');
         }
       });
 
@@ -148,7 +152,7 @@ var ExportEngine = (function() {
       if (includeKey && answerKey.length > 0) {
         body.appendPageBreak();
         const keyHeader = body.appendParagraph('เฉลยข้อสอบ (สำหรับครูผู้สอน)');
-        keyHeader.setFontSize(16).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(18);
+        keyHeader.setFontFamily(FONT_FAMILY).setFontSize(18).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(18);
 
         // Create a structured table for the answer key
         const tableCells = [['ข้อที่', 'ข้อสอบจริงปี/ข้อ', 'คำตอบที่ถูกต้อง', 'มาตรฐาน / ตัวชี้วัด']];
@@ -164,21 +168,22 @@ var ExportEngine = (function() {
         const keyTable = body.appendTable(tableCells);
         keyTable.setBorderWidth(1);
         keyTable.setBorderColor('#cccccc');
+        keyTable.setAttributes({ [DocumentApp.Attribute.FONT_FAMILY]: FONT_FAMILY });
 
         // Style table headers
         const headerRow = keyTable.getRow(0);
         for (let i = 0; i < 4; i++) {
-          headerRow.getCell(i).getChild(0).asParagraph().setFontSize(11).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          headerRow.getCell(i).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(13).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
           headerRow.getCell(i).setBackgroundColor('#f3f3f3');
         }
 
         // Center align index and answer columns
         for (let r = 1; r < keyTable.getNumRows(); r++) {
           const row = keyTable.getRow(r);
-          row.getCell(0).getChild(0).asParagraph().setFontSize(11).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-          row.getCell(1).getChild(0).asParagraph().setFontSize(11).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-          row.getCell(2).getChild(0).asParagraph().setFontSize(11).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-          row.getCell(3).getChild(0).asParagraph().setFontSize(11).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
+          row.getCell(0).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(13).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          row.getCell(1).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(13).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          row.getCell(2).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(13).setBold(true).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+          row.getCell(3).getChild(0).asParagraph().setFontFamily(FONT_FAMILY).setFontSize(13).setAlignment(DocumentApp.HorizontalAlignment.LEFT);
         }
 
         // Render detailed explanations if any exist
@@ -193,7 +198,7 @@ var ExportEngine = (function() {
         if (hasDetailedSolutions) {
           body.appendParagraph('').setSpacingBefore(12);
           const detailHeader = body.appendParagraph('เฉลยแบบละเอียด (Detailed Solutions)');
-          detailHeader.setFontSize(14).setBold(true).setSpacingBefore(18).setSpacingAfter(12);
+          detailHeader.setFontFamily(FONT_FAMILY).setFontSize(16).setBold(true).setSpacingBefore(18).setSpacingAfter(12);
 
           questionIds.forEach((qId, index) => {
             const question = DBManager.getQuestionById(qId);
@@ -201,11 +206,11 @@ var ExportEngine = (function() {
             if (!question.DetailedSolution && !question.SolutionImage) return;
 
             const solLabel = body.appendParagraph(`ข้อที่ ${index + 1}. เฉลยละเอียด:`);
-            solLabel.setFontSize(12).setBold(true).setSpacingBefore(12).setSpacingAfter(6);
+            solLabel.setFontFamily(FONT_FAMILY).setFontSize(14).setBold(true).setSpacingBefore(12).setSpacingAfter(6);
 
             if (question.DetailedSolution) {
               const solTextPara = body.appendParagraph(question.DetailedSolution);
-              solTextPara.setFontSize(11).setSpacingAfter(12);
+              solTextPara.setFontFamily(FONT_FAMILY).setFontSize(13).setSpacingAfter(12);
             }
 
             if (question.SolutionImage) {
@@ -225,12 +230,15 @@ var ExportEngine = (function() {
                 docImage.getParent().asParagraph().setSpacingAfter(12);
               } catch (e) {
                 console.error(`Failed to load solution image for question ${qId}: ${e.toString()}`);
-                body.appendParagraph(`[เกิดข้อผิดพลาดในการโหลดรูปภาพเฉลยสำหรับข้อสอบข้อนี้]`).setForegroundColor('#ff0000');
+                body.appendParagraph(`[เกิดข้อผิดพลาดในการโหลดรูปภาพเฉลยสำหรับข้อสอบข้อนี้]`).setFontFamily(FONT_FAMILY).setFontSize(12).setForegroundColor('#ff0000');
               }
             }
           });
         }
       }
+
+      // Guarantee every text run in the document uses Sarabun before PDF export
+      body.editAsText().setFontFamily(FONT_FAMILY);
 
       // 6. Save Google Doc & Compile to PDF
       doc.saveAndClose();
