@@ -90,15 +90,12 @@ var ImportEngine = (function() {
       }
     };
 
-    // Priority Model Cascade (Gemini 3.7 Flash & Gemini 2.5 Series)
+    // Priority Model Cascade (Gemini 3 Series with 2.5 fallback)
     const models = [
-      'gemini-3.7-flash',
-      'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-2.0-flash',
-      'gemini-2.0-flash-lite',
-      'gemini-1.5-flash',
-      'gemini-1.5-pro'
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash'
     ];
     let lastError = null;
 
@@ -879,15 +876,16 @@ TASK:
     },
 
     /**
-     * Generates a 768-dimensional text embedding vector using text-embedding-004.
+     * Generates a 768-dimensional text embedding vector using gemini-embedding-001.
      */
     generateEmbedding: function(text) {
       const apiKeys = getApiKeys();
       const payload = {
-        model: "models/text-embedding-004",
+        model: "models/gemini-embedding-001",
         content: {
           parts: [{ text: text }]
-        }
+        },
+        outputDimensionality: 768
       };
 
       const options = {
@@ -902,7 +900,7 @@ TASK:
       // Loop through API Keys
       for (let k = 0; k < apiKeys.length; k++) {
         const apiKey = apiKeys[k];
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${apiKey}`;
         
         let response;
         let responseCode;
