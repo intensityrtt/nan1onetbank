@@ -38,50 +38,54 @@ var SearchEngine = (function() {
 
       // Apply metadata hard filters first with lenient matching
       if (criteria.grade) {
-        const cg = criteria.grade.toLowerCase().trim();
+        const cg = String(criteria.grade).toLowerCase().trim();
         questions = questions.filter(q => {
-          if (!q.Grade) return false;
-          const qg = String(q.Grade).toLowerCase().trim();
+          const qg = String(q.Grade || '').toLowerCase().trim();
+          if (!qg) return false;
           return qg === cg || cg.includes(qg) || qg.includes(cg);
         });
       }
       if (criteria.subject) {
-        const cs = criteria.subject.toLowerCase().trim();
+        const cs = String(criteria.subject).toLowerCase().trim();
         questions = questions.filter(q => {
-          if (!q.Subject) return false;
-          const qs = String(q.Subject).toLowerCase().trim();
+          const qs = String(q.Subject || '').toLowerCase().trim();
+          if (!qs) return false;
           return qs === cs || cs.includes(qs) || qs.includes(cs);
         });
       }
       if (criteria.year) {
-        questions = questions.filter(q => String(q.Year) === String(criteria.year));
+        const cy = String(criteria.year).trim();
+        questions = questions.filter(q => String(q.Year || '').trim() === cy);
       }
       if (criteria.topic) {
-        questions = questions.filter(q => q.Topic && q.Topic.toLowerCase().includes(criteria.topic.toLowerCase()));
+        const ct = String(criteria.topic).toLowerCase().trim();
+        questions = questions.filter(q => q.Topic && String(q.Topic).toLowerCase().includes(ct));
       }
       if (criteria.standard) {
-        const stdClean = criteria.standard.toLowerCase().replace(/\s+/g, '');
+        const stdClean = String(criteria.standard).toLowerCase().replace(/\s+/g, '');
         questions = questions.filter(q => {
-          if (!q.LearningStandard) return false;
-          const qStd = String(q.LearningStandard).toLowerCase().replace(/\s+/g, '');
+          const qStd = String(q.LearningStandard || '').toLowerCase().replace(/\s+/g, '');
+          if (!qStd) return false;
           return qStd === stdClean || qStd.includes(stdClean) || stdClean.includes(qStd);
         });
       }
       if (criteria.indicator) {
-        const indClean = criteria.indicator.toLowerCase().replace(/\s+/g, '');
+        const indClean = String(criteria.indicator).toLowerCase().replace(/\s+/g, '');
         questions = questions.filter(q => {
           const qInd = String(q.Indicator || '').toLowerCase().replace(/\s+/g, '');
           const qSol = String(q.DetailedSolution || '').toLowerCase().replace(/\s+/g, '');
-          return qInd === indClean || qInd.includes(indClean) || indClean.includes(qInd) || qSol.includes(indClean);
+          return (qInd !== '' && (qInd === indClean || qInd.includes(indClean) || indClean.includes(qInd))) ||
+                 (qSol !== '' && qSol.includes(indClean));
         });
       }
       if (criteria.blueprintIndicator) {
-        const bpClean = criteria.blueprintIndicator.toLowerCase().replace(/\s+/g, '');
+        const bpClean = String(criteria.blueprintIndicator).toLowerCase().replace(/\s+/g, '');
         questions = questions.filter(q => {
           const qInd = String(q.Indicator || '').toLowerCase().replace(/\s+/g, '');
           const qStd = String(q.LearningStandard || '').toLowerCase().replace(/\s+/g, '');
           const combined = (qStd + qInd).replace(/\s+/g, '');
-          return qInd === bpClean || combined.includes(bpClean) || bpClean.includes(qInd);
+          return (qInd !== '' && (qInd === bpClean || bpClean.includes(qInd))) ||
+                 (combined !== '' && combined.includes(bpClean));
         });
       }
       if (criteria.itemType) {
@@ -167,16 +171,66 @@ var SearchEngine = (function() {
           questions.sort((a, b) => b.score - a.score);
         }
       } else {
-        // If no NL query is provided, just assign default score and order by year/number
+        // If no NL query is provided, assign default score and sort deterministically
+        const parseSortNum = function(val) {
+          const m = String(val || '').match(/\d+(\.\d+)?/);
+          return m ? parseFloat(m[0]) : 0;
+        };
+
         questions.forEach(q => q.score = 1.0);
         questions.sort((a, b) => {
-          if (a.Year !== b.Year) return b.Year - a.Year;
-          return a.QuestionNumber - b.QuestionNumber;
+          const yearA = parseSortNum(a.Year);
+          const yearB = parseSortNum(b.Year);
+          if (yearA !== yearB) return yearB - yearA;
+
+          const numA = parseSortNum(a.QuestionNumber);
+          const numB = parseSortNum(b.QuestionNumber);
+          if (numA !== numB) return numA - numB;
+
+          const subjCmp = String(a.Subject || '').localeCompare(String(b.Subject || ''), 'th');
+          if (subjCmp !== 0) return subjCmp;
+
+          return String(a.Grade || '').localeCompare(String(b.Grade || ''), 'th');
         });
       }
 
-      // Return top 100 matches to prevent UI overloading
-      return questions.slice(0, 100);
+      const maxResults = criteria.subject ? 150 : 100;
+
+      // When browsing all subjects without a text query, distribute results round-robin
+      // across subjects so one subject with many rows does not starve the rest.
+      if (!criteria.subject && !(criteria.query && criteria.query.trim().length > 0) && questions.length > maxResults) {
+        const subjectGroups = {};
+        const subjectOrder = [];
+        questions.forEach(q => {
+          const subjKey = String(q.Subject || '').trim() || 'อื่นๆ';
+          if (!subjectGroups[subjKey]) {
+            subjectGroups[subjKey] = [];
+            subjectOrder.push(subjKey);
+          }
+          subjectGroups[subjKey].push(q);
+        });
+
+        if (subjectOrder.length > 1) {
+          const distributed = [];
+          let roundIdx = 0;
+          while (distributed.length < maxResults) {
+            let addedInRound = false;
+            for (let s = 0; s < subjectOrder.length && distributed.length < maxResults; s++) {
+              const group = subjectGroups[subjectOrder[s]];
+              if (roundIdx < group.length) {
+                distributed.push(group[roundIdx]);
+                addedInRound = true;
+              }
+            }
+            if (!addedInRound) break;
+            roundIdx++;
+          }
+          return distributed;
+        }
+      }
+
+      // Return capped matches to prevent UI overloading
+      return questions.slice(0, maxResults);
     },
 
     /**
@@ -192,18 +246,25 @@ var SearchEngine = (function() {
       const indicators = new Set();
 
       questions.forEach(q => {
-        if (q.Grade) grades.add(q.Grade);
-        if (q.Subject) subjects.add(q.Subject);
-        if (q.Year) years.add(q.Year);
-        if (q.Topic) topics.add(q.Topic);
-        if (q.LearningStandard) standards.add(q.LearningStandard);
-        if (q.Indicator) indicators.add(q.Indicator);
+        const g = String(q.Grade || '').trim();
+        const s = String(q.Subject || '').trim();
+        const y = String(q.Year || '').trim();
+        const t = String(q.Topic || '').trim();
+        const st = String(q.LearningStandard || '').trim();
+        const ind = String(q.Indicator || '').trim();
+
+        if (g) grades.add(g);
+        if (s) subjects.add(s);
+        if (y) years.add(y);
+        if (t) topics.add(t);
+        if (st) standards.add(st);
+        if (ind) indicators.add(ind);
       });
 
       return {
         grades: Array.from(grades).sort(),
         subjects: Array.from(subjects).sort(),
-        years: Array.from(years).sort((a, b) => b - a),
+        years: Array.from(years).sort((a, b) => Number(b) - Number(a)),
         topics: Array.from(topics).sort(),
         standards: Array.from(standards).sort(),
         indicators: Array.from(indicators).sort()

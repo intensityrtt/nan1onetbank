@@ -1258,6 +1258,7 @@
   
   // Test Blueprint 2569 State
   let currentSearchMode = 'blueprint'; // 'blueprint' | 'standard'
+  let _searchRequestSeq = 0;           // Sequence guard against stale async responses
   let activeBlueprintIndicator = null;  // currently selected indicator code (e.g. 'ป.6/1')
   let blueprintDataCache = null;        // Cached BlueprintMaster dataset
   
@@ -1377,7 +1378,12 @@
 
       if (secStd) secStd.classList.remove('d-none');
       if (secBp) secBp.classList.add('d-none');
-      clearBlueprintFilter();
+      activeBlueprintIndicator = null;
+      if (activeBlueprintBanner) activeBlueprintBanner.classList.add('d-none');
+      if (!fSubject || fSubject.options.length <= 1) {
+        loadFilters();
+      }
+      runFilterSearch();
     }
   };
 
@@ -1595,11 +1601,15 @@
 
   // Fetch unique filter values from backend
   async function loadFilters() {
+    const DEFAULT_GRADES = ['ป.6', 'ม.3'];
+    const DEFAULT_SUBJECTS = ['คณิตศาสตร์', 'ภาษาไทย', 'วิทยาศาสตร์', 'ภาษาอังกฤษ'];
     try {
       const res = await callBackend('getSearchFilters');
       if (res && res.success && res.filters) {
-        populateFilter(fGrade, res.filters.grades);
-        populateFilter(fSubject, res.filters.subjects);
+        const gradesList = (res.filters.grades && res.filters.grades.length) ? res.filters.grades : DEFAULT_GRADES;
+        const subjectsList = (res.filters.subjects && res.filters.subjects.length) ? res.filters.subjects : DEFAULT_SUBJECTS;
+        populateFilter(fGrade, gradesList);
+        populateFilter(fSubject, subjectsList);
         populateFilter(fYear, res.filters.years);
         populateFilter(fStandard, res.filters.standards);
         populateFilter(fIndicator, res.filters.indicators);
@@ -1608,11 +1618,14 @@
       }
     } catch (e) {
       console.error("Failed to load search filter options: " + e.toString());
+      if (fGrade && fGrade.options.length <= 1) populateFilter(fGrade, DEFAULT_GRADES);
+      if (fSubject && fSubject.options.length <= 1) populateFilter(fSubject, DEFAULT_SUBJECTS);
     }
   }
 
   function populateFilter(selectElement, array) {
     if (!selectElement) return;
+    const prevValue = selectElement.value;
     selectElement.innerHTML = '<option value="">ทั้งหมด</option>';
     (array || []).forEach(val => {
       if (!val) return;
@@ -1621,10 +1634,14 @@
       opt.innerText = val;
       selectElement.appendChild(opt);
     });
+    if (prevValue && Array.from(selectElement.options).some(opt => opt.value === prevValue)) {
+      selectElement.value = prevValue;
+    }
   }
 
   // Load / Run Search
   async function runFilterSearch() {
+    const reqId = ++_searchRequestSeq;
     let query = searchInput ? searchInput.value.trim() : '';
     let grade = '';
     let subject = '';
@@ -1650,11 +1667,15 @@
       topic = fTopic ? fTopic.value : '';
     }
 
+    const loadingMsg = currentSearchMode === 'blueprint'
+      ? 'กำลังค้นหาข้อสอบในคลังตาม Test Blueprint 2569...'
+      : 'กำลังค้นหาข้อสอบในคลัง...';
+
     if (questionsGrid) {
       questionsGrid.innerHTML = `
         <div class="col-12 text-center py-5 text-secondary">
           <div class="spinner-border text-primary mb-3" role="status"></div>
-          <p class="lead">กำลังค้นหาข้อสอบในคลังตาม Test Blueprint 2569...</p>
+          <p class="lead">${loadingMsg}</p>
         </div>
       `;
     }
@@ -1672,6 +1693,8 @@
         blueprintIndicator: blueprintIndicator
       }]);
 
+      if (reqId !== _searchRequestSeq) return;
+
       if (searchRes && searchRes.success) {
         lastSearchResults = searchRes.results || [];
         renderQuestionGrid(lastSearchResults);
@@ -1680,6 +1703,7 @@
         throw new Error(errorMsg);
       }
     } catch (e) {
+      if (reqId !== _searchRequestSeq) return;
       let displayMsg = e.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
       if (displayMsg.includes("Database connection failed") || displayMsg.includes("Cannot read properties")) {
         displayMsg = 'เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล กรุณาตรวจสอบการตั้งค่า Sheet ID หรือลองใหม่อีกครั้งในภายหลัง';

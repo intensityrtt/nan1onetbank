@@ -783,6 +783,7 @@ function saveDetailedSolution(adminUser, adminPass, pdfName, pageNum, solutionDa
       solutionData.ocrText,
       cropFileId
     );
+    invalidateSearchFilterCache_();
     
     return {
       success: true,
@@ -863,6 +864,7 @@ function saveCroppedQuestion(adminUser, adminPass, pdfName, pageNum, questionDat
 
     // 4. Save to Sheets
     const questionId = DBManager.insertQuestion(questionRecord);
+    invalidateSearchFilterCache_();
 
     return {
       success: true,
@@ -911,6 +913,41 @@ function batchUpdateAnswers(adminUser, adminPass, criteria, answers) {
 }
 
 /**
+ * Builds a UTF-8 safe SHA-256 cache key for filter-only search criteria.
+ */
+function buildSearchCacheKey_(criteria) {
+  const canonical = {
+    g: String((criteria && criteria.grade) || '').trim(),
+    s: String((criteria && criteria.subject) || '').trim(),
+    y: String((criteria && criteria.year) || '').trim(),
+    t: String((criteria && criteria.topic) || '').trim(),
+    st: String((criteria && criteria.standard) || '').trim(),
+    i: String((criteria && criteria.indicator) || '').trim(),
+    it: String((criteria && criteria.itemType) || '').trim(),
+    bp: String((criteria && criteria.blueprintIndicator) || '').trim()
+  };
+  const payload = JSON.stringify(canonical);
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, payload, Utilities.Charset.UTF_8);
+  let hex = '';
+  for (let idx = 0; idx < bytes.length; idx++) {
+    let byteVal = bytes[idx];
+    if (byteVal < 0) byteVal += 256;
+    const byteHex = byteVal.toString(16);
+    hex += (byteHex.length === 1 ? '0' : '') + byteHex;
+  }
+  return 'sq2_' + hex;
+}
+
+/**
+ * Invalidates the cached search filter options after database mutations.
+ */
+function invalidateSearchFilterCache_() {
+  try {
+    CacheService.getScriptCache().remove('filters_all_v2');
+  } catch (e) {}
+}
+
+/**
  * Searches the question database. (Requires Login)
  */
 function searchQuestions(username, password, criteria) {
@@ -925,11 +962,7 @@ function searchQuestions(username, password, criteria) {
 
     if (!isSemanticSearch && !criteria.bypassCache) {
       // Cache filter-only searches (no AI needed)
-      cacheKey = 'sq_' + Utilities.base64Encode(JSON.stringify({
-        g: criteria.grade || '', s: criteria.subject || '',
-        y: criteria.year || '', t: criteria.topic || '',
-        st: criteria.standard || '', i: criteria.indicator || ''
-      }));
+      cacheKey = buildSearchCacheKey_(criteria);
       const cached = cache.get(cacheKey);
       if (cached) {
         return JSON.parse(JSON.stringify({ success: true, results: JSON.parse(cached), fromCache: true }));
@@ -972,7 +1005,7 @@ function getSearchFilters(username, password) {
       return { success: false, error: 'ปฏิเสธการเข้าถึง: กรุณาเข้าสู่ระบบ' };
     }
     const cache = CacheService.getScriptCache();
-    const cacheKey = 'filters_all';
+    const cacheKey = 'filters_all_v2';
     const cached = cache.get(cacheKey);
     if (cached) {
       return JSON.parse(JSON.stringify({ success: true, filters: JSON.parse(cached), fromCache: true }));
@@ -1014,6 +1047,9 @@ function updateQuestionDetails(adminUser, adminPass, questionId, updateFields) {
       return { success: false, error: 'ปฏิเสธการเข้าถึง: สิทธิ์ไม่เพียงพอ' };
     }
     const success = DBManager.updateQuestion(questionId, updateFields);
+    if (success) {
+      invalidateSearchFilterCache_();
+    }
     return { success: success };
   } catch (e) {
     return { success: false, error: e.toString() };
@@ -1088,7 +1124,7 @@ function deleteQuestionSet(adminUser, adminPass, criteria) {
       if (success) { deletedCount++; }
     }
     // Invalidate search cache after deletion
-    try { CacheService.getScriptCache().remove('filters_all'); } catch(e) {}
+    invalidateSearchFilterCache_();
     try { DBManager.logActivity(adminUser, 'DELETE_SET', `Deleted ${deletedCount} questions`); } catch(e) {}
 
     
@@ -1111,6 +1147,9 @@ function deleteQuestionFromBank(adminUser, adminPass, questionId) {
       return { success: false, error: 'ปฏิเสธการเข้าถึง: สิทธิ์ไม่เพียงพอ' };
     }
     const success = DBManager.deleteQuestion(questionId);
+    if (success) {
+      invalidateSearchFilterCache_();
+    }
     return { success: success };
   } catch (e) {
     return { success: false, error: e.toString() };
@@ -1348,7 +1387,9 @@ function getBlueprintMasterData(grade, subject) {
     }
     if (grade && subject) {
       const data = BlueprintMaster.getBlueprint(grade, subject);
-      return { success: true, data: data };
+      if (data) {
+        return { success: true, data: data };
+      }
     }
     const allData = BlueprintMaster.getAllBlueprintData();
     return { success: true, data: allData };
@@ -1406,6 +1447,7 @@ function batchRealignQuestionsWithAI(adminUserOrToken, adminPassOrNull, criteria
     }
 
     const result = ImportEngine.batchRealignQuestions(criteria || {}, maxBatchSize || 20);
+    invalidateSearchFilterCache_();
     DBManager.logActivity(
       adminUserOrToken,
       'BATCH_REALIGN',
