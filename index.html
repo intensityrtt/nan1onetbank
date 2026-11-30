@@ -1993,30 +1993,53 @@
     }
 
     // Solution Image
-    const solImgContainer = document.getElementById('modal-solution-image-container');
-    const solImg = document.getElementById('modal-sol-img');
+    const solImgContainer = document.getElementById('modal-sol-image-box') || document.getElementById('modal-solution-image-container');
+    const solImg = document.getElementById('modal-sol-image-img') || document.getElementById('modal-sol-img');
     if (solImgContainer && solImg) {
       if (q.SolutionImage && q.SolutionImage !== 'undefined' && q.SolutionImage !== 'null' && String(q.SolutionImage).length >= 15) {
         solImgContainer.classList.remove('d-none');
+        solImgContainer.style.display = 'block';
         solImg.src = 'https://lh3.googleusercontent.com/d/' + q.SolutionImage;
         solImg.onerror = function() {
           solImg.src = 'https://drive.google.com/thumbnail?id=' + q.SolutionImage + '&sz=w1000';
-          solImg.onerror = function() { solImgContainer.classList.add('d-none'); };
+          solImg.onerror = function() {
+            solImgContainer.classList.add('d-none');
+            solImgContainer.style.display = 'none';
+          };
         };
       } else {
         solImgContainer.classList.add('d-none');
+        solImgContainer.style.display = 'none';
       }
     }
 
     // Standards & Indicators
-    const stdEl = document.getElementById('modal-sol-standard');
-    const indEl = document.getElementById('modal-sol-indicator');
+    const cleanMetaVal = (v) => {
+      const s = String(v || '').trim();
+      return (!s || s === 'undefined' || s === 'null') ? '-' : s;
+    };
+    const stdVal = cleanMetaVal(q.LearningStandard);
+    const indVal = cleanMetaVal(q.Indicator);
+    const topVal = cleanMetaVal(q.Topic);
+    const bloomVal = cleanMetaVal(q.Bloom);
+    const diffVal = cleanMetaVal(q.Difficulty);
+
+    const stdEl = document.getElementById('modal-sol-std') || document.getElementById('modal-sol-standard');
+    const indEl = document.getElementById('modal-sol-ind') || document.getElementById('modal-sol-indicator');
     const topEl = document.getElementById('modal-sol-topic');
-    const bdEl = document.getElementById('modal-sol-bloom-diff');
-    if (stdEl) stdEl.innerText = q.LearningStandard || '-';
-    if (indEl) indEl.innerText = q.Indicator || '-';
-    if (topEl) topEl.innerText = q.Topic || '-';
-    if (bdEl) bdEl.innerText = `${q.Bloom || 'N/A'} / ${q.Difficulty || 'N/A'}`;
+    const bdEl = document.getElementById('modal-sol-bloom') || document.getElementById('modal-sol-bloom-diff');
+
+    if (stdEl) stdEl.innerText = stdEl.id === 'modal-sol-std' ? `มาตรฐาน: ${stdVal}` : stdVal;
+    if (indEl) indEl.innerText = indEl.id === 'modal-sol-ind' ? `ตัวชี้วัด: ${indVal}` : indVal;
+    if (bdEl) bdEl.innerText = bdEl.id === 'modal-sol-bloom' ? `Bloom / ความยาก: ${bloomVal} / ${diffVal}` : `${bloomVal} / ${diffVal}`;
+    if (topEl) {
+      if (topVal !== '-') {
+        topEl.style.display = 'inline-block';
+        topEl.innerText = `หัวข้อ: ${topVal}`;
+      } else {
+        topEl.style.display = 'none';
+      }
+    }
 
     // Select button state in modal
     updateModalSelectBtnState();
@@ -7241,6 +7264,7 @@
                     <span class="badge" id="modal-sol-std" style="background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe; font-size:0.85rem; font-weight:700;">มาตรฐาน: -</span>
                     <span class="badge" id="modal-sol-ind" style="background:#ecfeff; color:#0e7490; border:1px solid #a5f3fc; font-size:0.85rem; font-weight:700;">ตัวชี้วัด: -</span>
                     <span class="badge" id="modal-sol-bloom" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:0.85rem; font-weight:700;">Bloom / ความยาก: -</span>
+                    <span class="badge" id="modal-sol-topic" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700;">หัวข้อ: -</span>
                   </div>
 
                   <!-- Detailed Explanation / Steps -->
