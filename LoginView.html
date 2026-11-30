@@ -3,16 +3,24 @@
   window.toggleAuthForm = function(formType) {
     var loginCard = document.getElementById('login-card');
     var registerCard = document.getElementById('register-card');
+    var gprofCard = document.getElementById('google-profile-card');
     if (!loginCard || !registerCard) return;
-    
+
+    loginCard.classList.add('d-none');
+    registerCard.classList.add('d-none');
+    if (gprofCard) gprofCard.classList.add('d-none');
+
     if (formType === 'register') {
-      loginCard.classList.add('d-none');
       registerCard.classList.remove('d-none');
       if (typeof window.loadSchoolsDropdown === 'function') {
         window.loadSchoolsDropdown();
       }
+    } else if (formType === 'google-profile' && gprofCard) {
+      gprofCard.classList.remove('d-none');
+      if (typeof window.loadSchoolsDropdown === 'function') {
+        window.loadSchoolsDropdown();
+      }
     } else {
-      registerCard.classList.add('d-none');
       loginCard.classList.remove('d-none');
     }
   };
@@ -164,128 +172,375 @@
     return false;
   };
 
-  window.handlePrefixChange = function(val) {
-    var otherContainer = document.getElementById('reg-title-other-container');
-    var otherInput = document.getElementById('reg-title-other');
-    if (val === 'อื่นๆ') {
-      otherContainer.classList.remove('d-none');
-      otherInput.setAttribute('required', 'required');
-      otherInput.focus();
+  function toggleOtherInputField(containerId, inputId, isOther) {
+    var container = document.getElementById(containerId);
+    var input = document.getElementById(inputId);
+    if (!container || !input) return;
+    if (isOther) {
+      container.classList.remove('d-none');
+      input.setAttribute('required', 'required');
+      input.focus();
     } else {
-      otherContainer.classList.add('d-none');
-      otherInput.removeAttribute('required');
-      otherInput.value = '';
+      container.classList.add('d-none');
+      input.removeAttribute('required');
+      input.value = '';
     }
-  };
+  }
 
-  window.handleWorkplaceChange = function(val) {
-    var otherContainer = document.getElementById('reg-workplace-other-container');
-    var otherInput = document.getElementById('reg-workplace-other');
-    if (val === 'อื่นๆ') {
-      otherContainer.classList.remove('d-none');
-      otherInput.setAttribute('required', 'required');
-      otherInput.focus();
-    } else {
-      otherContainer.classList.add('d-none');
-      otherInput.removeAttribute('required');
-      otherInput.value = '';
-    }
-  };
-
-  window.handlePositionChange = function(val) {
-    var posOtherContainer = document.getElementById('reg-position-other-container');
-    var posOtherInput = document.getElementById('reg-position-other');
-    var schoolNameCol = document.getElementById('reg-school-name-col');
-    var schoolNameSelect = document.getElementById('reg-workplace-select');
-    var schoolGroupCol = document.getElementById('reg-school-group-col');
-    var otherWorkplaceContainer = document.getElementById('reg-workplace-other-container');
-    var otherWorkplaceInput = document.getElementById('reg-workplace-other');
-
-    if (val === 'อื่นๆ') {
-      posOtherContainer.classList.remove('d-none');
-      posOtherInput.setAttribute('required', 'required');
-      posOtherInput.focus();
-    } else {
-      posOtherContainer.classList.add('d-none');
-      posOtherInput.removeAttribute('required');
-      posOtherInput.value = '';
-    }
+  function handleSharedPositionChange(prefix, val) {
+    toggleOtherInputField(prefix + '-position-other-container', prefix + '-position-other', val === 'อื่นๆ');
+    var schoolNameCol = document.getElementById(prefix + '-school-name-col');
+    var schoolNameSelect = document.getElementById(prefix + '-workplace-select');
+    var schoolGroupCol = document.getElementById(prefix + '-school-group-col');
+    var otherWorkplaceContainer = document.getElementById(prefix + '-workplace-other-container');
+    var otherWorkplaceInput = document.getElementById(prefix + '-workplace-other');
+    if (!schoolNameCol || !schoolNameSelect || !schoolGroupCol) return;
 
     if (val === 'ศึกษานิเทศก์') {
       schoolNameCol.classList.add('d-none');
       schoolNameSelect.removeAttribute('required');
       schoolNameSelect.value = '';
       schoolGroupCol.classList.replace('col-6', 'col-12');
-      otherWorkplaceContainer.classList.add('d-none');
-      otherWorkplaceInput.removeAttribute('required');
-      otherWorkplaceInput.value = '';
+      if (otherWorkplaceContainer) otherWorkplaceContainer.classList.add('d-none');
+      if (otherWorkplaceInput) {
+        otherWorkplaceInput.removeAttribute('required');
+        otherWorkplaceInput.value = '';
+      }
     } else {
       schoolNameCol.classList.remove('d-none');
       schoolNameSelect.setAttribute('required', 'required');
       schoolGroupCol.classList.replace('col-12', 'col-6');
     }
-  };
+  }
 
   var allSchoolsData = [];
-  window.handleSchoolGroupChange = function(groupVal) {
-    var workplaceSelect = document.getElementById('reg-workplace-select');
-    var otherWorkplaceContainer = document.getElementById('reg-workplace-other-container');
-    var otherWorkplaceInput = document.getElementById('reg-workplace-other');
-    
-    otherWorkplaceContainer.classList.add('d-none');
-    otherWorkplaceInput.removeAttribute('required');
-    otherWorkplaceInput.value = '';
+  function handleSharedSchoolGroupChange(prefix, groupVal) {
+    var workplaceSelect = document.getElementById(prefix + '-workplace-select');
+    var otherWorkplaceContainer = document.getElementById(prefix + '-workplace-other-container');
+    var otherWorkplaceInput = document.getElementById(prefix + '-workplace-other');
+
+    if (otherWorkplaceContainer) otherWorkplaceContainer.classList.add('d-none');
+    if (otherWorkplaceInput) {
+      otherWorkplaceInput.removeAttribute('required');
+      otherWorkplaceInput.value = '';
+    }
 
     if (!workplaceSelect) return;
     workplaceSelect.innerHTML = '<option value="" disabled selected>-- เลือกสถานศึกษา --</option>';
-
     if (!groupVal) return;
 
     if (groupVal === 'อื่นๆ') {
       workplaceSelect.innerHTML = '<option value="อื่นๆ" selected>อื่นๆ (ระบุเอง)</option>';
-      otherWorkplaceContainer.classList.remove('d-none');
-      otherWorkplaceInput.setAttribute('required', 'required');
-      otherWorkplaceInput.focus();
+      if (otherWorkplaceContainer) otherWorkplaceContainer.classList.remove('d-none');
+      if (otherWorkplaceInput) {
+        otherWorkplaceInput.setAttribute('required', 'required');
+        otherWorkplaceInput.focus();
+      }
       return;
     }
 
     var filteredSchools = allSchoolsData.filter(function(s) { return s.cluster === groupVal; });
-    
     var html = '<option value="" disabled selected>-- เลือกสถานศึกษา --</option>';
     filteredSchools.forEach(function(item) {
       html += '<option value="' + item.school + '">' + item.school + '</option>';
     });
     html += '<option value="อื่นๆ">อื่นๆ (โปรดระบุ...)</option>';
     workplaceSelect.innerHTML = html;
+  }
+
+  window.handlePrefixChange = function(val) {
+    toggleOtherInputField('reg-title-other-container', 'reg-title-other', val === 'อื่นๆ');
+  };
+  window.handleWorkplaceChange = function(val) {
+    toggleOtherInputField('reg-workplace-other-container', 'reg-workplace-other', val === 'อื่นๆ');
+  };
+  window.handlePositionChange = function(val) {
+    handleSharedPositionChange('reg', val);
+  };
+  window.handleSchoolGroupChange = function(groupVal) {
+    handleSharedSchoolGroupChange('reg', groupVal);
+  };
+
+  window.handleGoogleProfilePrefixChange = function(val) {
+    toggleOtherInputField('gprof-title-other-container', 'gprof-title-other', val === 'อื่นๆ');
+  };
+  window.handleGoogleProfileWorkplaceChange = function(val) {
+    toggleOtherInputField('gprof-workplace-other-container', 'gprof-workplace-other', val === 'อื่นๆ');
+  };
+  window.handleGoogleProfilePositionChange = function(val) {
+    handleSharedPositionChange('gprof', val);
+  };
+  window.handleGoogleProfileSchoolGroupChange = function(groupVal) {
+    handleSharedSchoolGroupChange('gprof', groupVal);
   };
 
   var schoolsLoaded = false;
+  var schoolsLoadingPromise = null;
+  function populateSchoolGroupSelects() {
+    var clustersSet = new Set();
+    allSchoolsData.forEach(function(s) { if (s.cluster) clustersSet.add(s.cluster); });
+    var clusters = Array.from(clustersSet).sort();
+
+    var html = '<option value="" disabled selected>-- เลือกกลุ่มโรงเรียน --</option>';
+    clusters.forEach(function(c) {
+      html += '<option value="' + c + '">' + c + '</option>';
+    });
+    html += '<option value="อื่นๆ">อื่นๆ (โปรดระบุ...)</option>';
+
+    ['reg-school-group-select', 'gprof-school-group-select'].forEach(function(id) {
+      var sel = document.getElementById(id);
+      if (sel && sel.options.length <= 1) {
+        sel.innerHTML = html;
+      }
+    });
+  }
+
   window.loadSchoolsDropdown = function() {
-    if (schoolsLoaded) return;
-    var groupSelect = document.getElementById('reg-school-group-select');
-    if (!groupSelect) return;
-    
-    groupSelect.innerHTML = '<option value="" disabled selected>กำลังโหลดกลุ่มโรงเรียน...</option>';
-    
-    callBackend('getSchoolsList')
+    if (schoolsLoaded) {
+      populateSchoolGroupSelects();
+      return;
+    }
+    ['reg-school-group-select', 'gprof-school-group-select'].forEach(function(id) {
+      var sel = document.getElementById(id);
+      if (sel && sel.options.length <= 1) {
+        sel.innerHTML = '<option value="" disabled selected>กำลังโหลดกลุ่มโรงเรียน...</option>';
+      }
+    });
+    if (schoolsLoadingPromise) return;
+
+    schoolsLoadingPromise = callBackend('getSchoolsList')
       .then(function(schools) {
         schoolsLoaded = true;
         allSchoolsData = schools || [];
-        
-        var clustersSet = new Set();
-        allSchoolsData.forEach(function(s) { if (s.cluster) clustersSet.add(s.cluster); });
-        var clusters = Array.from(clustersSet).sort();
-
-        var html = '<option value="" disabled selected>-- เลือกกลุ่มโรงเรียน --</option>';
-        clusters.forEach(function(c) {
-          html += '<option value="' + c + '">' + c + '</option>';
+        populateSchoolGroupSelects();
+      })
+      .catch(function() {
+        schoolsLoadingPromise = null;
+        ['reg-school-group-select', 'gprof-school-group-select'].forEach(function(id) {
+          var sel = document.getElementById(id);
+          if (sel) sel.innerHTML = '<option value="" disabled selected>โหลดไม่สำเร็จ</option><option value="อื่นๆ">อื่นๆ (โปรดระบุ...)</option>';
         });
-        html += '<option value="อื่นๆ">อื่นๆ (โปรดระบุ...)</option>';
-        groupSelect.innerHTML = html;
+      });
+  };
+
+  var pendingGoogleIdToken = '';
+  var cachedPublicAuthConfig = null;
+
+  function isInAppBrowser() {
+    var ua = navigator.userAgent || '';
+    return /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+  }
+
+  function renderGoogleSignInButton(clientId, retriesLeft) {
+    var container = document.getElementById('google-signin-btn-container');
+    if (!container || !clientId) return;
+
+    if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+      if (retriesLeft > 0) {
+        setTimeout(function() { renderGoogleSignInButton(clientId, retriesLeft - 1); }, 300);
+      }
+      return;
+    }
+
+    try {
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: window.handleGoogleCredentialResponse,
+        auto_select: false
+      });
+      container.innerHTML = '';
+      google.accounts.id.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        text: 'signin_with',
+        shape: 'pill',
+        logo_alignment: 'left',
+        width: 310
+      });
+    } catch (e) {
+      console.warn('GSI render error:', e);
+    }
+  }
+
+  window.initGoogleSignIn = function() {
+    var section = document.getElementById('google-signin-section');
+    if (!section) return;
+
+    var inappWarn = document.getElementById('google-inapp-warning');
+    if (inappWarn) {
+      if (isInAppBrowser()) inappWarn.classList.remove('d-none');
+      else inappWarn.classList.add('d-none');
+    }
+
+    var applyConfig = function(res) {
+      if (res && res.success && res.googleEnabled && res.googleClientId) {
+        section.classList.remove('d-none');
+        renderGoogleSignInButton(res.googleClientId, 20);
+      } else {
+        section.classList.add('d-none');
+      }
+    };
+
+    if (cachedPublicAuthConfig) {
+      applyConfig(cachedPublicAuthConfig);
+    }
+
+    callBackend('getPublicAuthConfig')
+      .then(function(res) {
+        cachedPublicAuthConfig = res;
+        applyConfig(res);
       })
       .catch(function(err) {
-        groupSelect.innerHTML = '<option value="" disabled selected>โหลดไม่สำเร็จ</option><option value="อื่นๆ">อื่นๆ (โปรดระบุ...)</option>';
+        console.warn('getPublicAuthConfig failed:', err);
       });
+  };
+
+  window.handleGoogleCredentialResponse = function(response) {
+    var idToken = (response && response.credential) ? response.credential : '';
+    if (!idToken) {
+      if (typeof notify === 'function') notify('เข้าสู่ระบบไม่สำเร็จ', 'ไม่ได้รับข้อมูลยืนยันตัวตนจาก Google', 'error');
+      return;
+    }
+
+    var loadingEl = document.getElementById('google-signin-loading');
+    if (loadingEl) loadingEl.classList.remove('d-none');
+    if (typeof showLoader === 'function') showLoader('กำลังตรวจสอบบัญชี Google...');
+
+    callBackend('loginWithGoogle', [idToken])
+      .then(function(res) {
+        if (loadingEl) loadingEl.classList.add('d-none');
+        if (typeof hideLoader === 'function') hideLoader();
+
+        if (res && res.success && res.profile) {
+          if (res.sessionToken) {
+            localStorage.setItem('onet_session_token', res.sessionToken);
+            sessionStorage.setItem('onet_session_token', res.sessionToken);
+          }
+          localStorage.setItem('onet_auth_user', res.profile.Username || '');
+          localStorage.removeItem('onet_auth_pass');
+          localStorage.setItem('onet_user_profile', JSON.stringify(res.profile));
+
+          if (typeof notify === 'function') {
+            notify('เข้าสู่ระบบสำเร็จ', 'ยินดีต้อนรับ คุณ' + (res.profile.FirstName || ''), 'success');
+          }
+          if (typeof showDashboardScreen === 'function') {
+            showDashboardScreen(res.profile);
+          }
+        } else if (res && res.needsProfileCompletion) {
+          pendingGoogleIdToken = idToken;
+          var emailDisp = document.getElementById('gprof-email-display');
+          if (emailDisp) emailDisp.textContent = res.email || '';
+
+          var fnInput = document.getElementById('gprof-firstname');
+          var lnInput = document.getElementById('gprof-lastname');
+          if (res.googleName && fnInput && lnInput) {
+            var parts = String(res.googleName).trim().split(/\s+/);
+            if (!fnInput.value && parts.length >= 1) fnInput.value = parts[0];
+            if (!lnInput.value && parts.length >= 2) lnInput.value = parts.slice(1).join(' ');
+          }
+          window.toggleAuthForm('google-profile');
+        } else {
+          var errMsg = (res && res.error) ? res.error : 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้';
+          if (typeof notify === 'function') notify('การเข้าสู่ระบบล้มเหลว', errMsg, 'error');
+          else alert(errMsg);
+        }
+      })
+      .catch(function(err) {
+        if (loadingEl) loadingEl.classList.add('d-none');
+        if (typeof hideLoader === 'function') hideLoader();
+        var errMsg = (err && err.message) ? err.message : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+        if (typeof notify === 'function') notify('ข้อผิดพลาดระบบ', errMsg, 'error');
+        else alert(errMsg);
+      });
+  };
+
+  window.handleGoogleProfileSubmit = function(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!pendingGoogleIdToken) {
+      if (typeof notify === 'function') notify('เซสชันหมดอายุ', 'กรุณากดเข้าสู่ระบบด้วย Google ใหม่อีกครั้ง', 'warning');
+      window.toggleAuthForm('login');
+      return false;
+    }
+
+    var titleVal = (document.getElementById('gprof-title-select') || {}).value || '';
+    var title = titleVal === 'อื่นๆ' ? ((document.getElementById('gprof-title-other') || {}).value || '').trim() : titleVal;
+    var firstName = ((document.getElementById('gprof-firstname') || {}).value || '').trim();
+    var lastName = ((document.getElementById('gprof-lastname') || {}).value || '').trim();
+    var posVal = (document.getElementById('gprof-position-select') || {}).value || '';
+    var position = posVal === 'อื่นๆ' ? ((document.getElementById('gprof-position-other') || {}).value || '').trim() : posVal;
+    var schoolGroupVal = (document.getElementById('gprof-school-group-select') || {}).value || '';
+
+    var workplace = '';
+    if (position === 'ศึกษานิเทศก์') {
+      workplace = 'สพป.น่าน เขต 1';
+    } else {
+      var workplaceVal = (document.getElementById('gprof-workplace-select') || {}).value || '';
+      workplace = workplaceVal === 'อื่นๆ' ? ((document.getElementById('gprof-workplace-other') || {}).value || '').trim() : workplaceVal;
+    }
+
+    if (!title || !firstName || !lastName || !position || !schoolGroupVal || !workplace) {
+      if (typeof notify === 'function') notify('กรุณากรอกข้อมูล', 'กรุณาระบุคำนำหน้า ชื่อ-นามสกุล ตำแหน่ง และสังกัดให้ครบถ้วน', 'warning');
+      return false;
+    }
+
+    var profileData = {
+      title: title,
+      firstName: firstName,
+      lastName: lastName,
+      position: position,
+      schoolGroup: schoolGroupVal,
+      workplace: workplace
+    };
+
+    if (typeof showLoader === 'function') showLoader('กำลังบันทึกข้อมูลผู้ใช้งาน...');
+
+    callBackend('completeGoogleRegistration', [pendingGoogleIdToken, profileData])
+      .then(function(res) {
+        if (typeof hideLoader === 'function') hideLoader();
+        if (res && res.success) {
+          pendingGoogleIdToken = '';
+          if (res.autoApproved && res.profile) {
+            if (res.sessionToken) {
+              localStorage.setItem('onet_session_token', res.sessionToken);
+              sessionStorage.setItem('onet_session_token', res.sessionToken);
+            }
+            localStorage.setItem('onet_auth_user', res.profile.Username || '');
+            localStorage.removeItem('onet_auth_pass');
+            localStorage.setItem('onet_user_profile', JSON.stringify(res.profile));
+            if (typeof notify === 'function') {
+              notify('เข้าสู่ระบบสำเร็จ', 'ยินดีต้อนรับ คุณ' + (res.profile.FirstName || ''), 'success');
+            }
+            if (typeof showDashboardScreen === 'function') {
+              showDashboardScreen(res.profile);
+            }
+          } else {
+            if (typeof Swal !== 'undefined') {
+              Swal.fire({
+                title: 'ส่งคำขอลงทะเบียนสำเร็จ!',
+                text: res.message || 'กรุณารอผู้ดูแลระบบอนุมัติเพื่อเข้าใช้งานคลังข้อสอบ',
+                icon: 'success',
+                confirmButtonColor: '#6366f1'
+              }).then(function() {
+                window.toggleAuthForm('login');
+              });
+            } else {
+              alert(res.message || 'ส่งคำขอลงทะเบียนสำเร็จ! กรุณารอผู้ดูแลระบบอนุมัติ');
+              window.toggleAuthForm('login');
+            }
+          }
+        } else {
+          var errMsg = (res && res.error) ? res.error : 'ไม่สามารถบันทึกข้อมูลได้';
+          if (typeof notify === 'function') notify('เกิดข้อผิดพลาด', errMsg, 'error');
+          else alert(errMsg);
+        }
+      })
+      .catch(function(err) {
+        if (typeof hideLoader === 'function') hideLoader();
+        var errMsg = (err && err.message) ? err.message : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+        if (typeof notify === 'function') notify('ข้อผิดพลาดระบบ', errMsg, 'error');
+        else alert(errMsg);
+      });
+    return false;
   };
 </script>
 
@@ -325,6 +580,23 @@
           <button type="button" onclick="handleLoginSubmit(event)" class="btn btn-primary w-100 py-3 fw-bold mb-3 shadow-sm" style="border-radius: 12px; font-size: 1.05rem;" id="login-submit-btn">
             <i class="fa-solid fa-right-to-bracket me-2"></i> เข้าสู่ระบบ
           </button>
+
+          <!-- Google Sign-In Section -->
+          <div id="google-signin-section" class="d-none my-3">
+            <div class="d-flex align-items-center mb-3">
+              <hr class="flex-grow-1 text-muted opacity-25">
+              <span class="px-2 text-muted small">หรือเข้าสู่ระบบด้วยบัญชี Google</span>
+              <hr class="flex-grow-1 text-muted opacity-25">
+            </div>
+            <div id="google-inapp-warning" class="alert alert-warning small py-2 px-3 mb-2 d-none" style="border-radius: 10px;">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>
+              หากเปิดลิงก์จาก LINE / Facebook / IG แล้วเข้า Google ไม่ได้ กรุณากด <b>⋮</b> หรือ <b>เปิดใน Safari / Chrome</b> ก่อนนะครับ
+            </div>
+            <div id="google-signin-btn-container" class="d-flex justify-content-center"></div>
+            <div id="google-signin-loading" class="text-center text-primary small mt-2 d-none">
+              <span class="spinner-border spinner-border-sm me-1"></span> กำลังตรวจสอบบัญชี Google...
+            </div>
+          </div>
           
           <div class="text-center mb-3">
             <span class="text-secondary small">ยังไม่มีบัญชีผู้ใช้งานใช่หรือไม่?</span>
@@ -440,6 +712,103 @@
           <div class="text-center">
             <span class="text-secondary small">มีบัญชีผู้ใช้งานอยู่แล้ว?</span>
             <button type="button" class="btn btn-link text-primary small fw-bold p-0 ms-1 text-decoration-none border-0 bg-transparent align-baseline" onclick="window.toggleAuthForm('login')">เข้าสู่ระบบที่นี่</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- GOOGLE FIRST-TIME PROFILE COMPLETION CARD -->
+    <div class="card glass-card shadow-lg border-0 fade-in d-none" id="google-profile-card" style="border-radius: 20px; overflow: hidden; background: #ffffff;">
+      <div class="card-header bg-transparent border-0 pt-4 pb-2 text-center">
+        <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-circle mb-2" style="width: 56px; height: 56px;">
+          <i class="fa-brands fa-google fa-xl"></i>
+        </div>
+        <h4 class="fw-bold text-primary mb-1">ยืนยันข้อมูลผู้ใช้งานครั้งแรก</h4>
+        <p class="text-secondary small mb-2">กรุณาระบุข้อมูลตำแหน่งและสังกัดของท่านเพื่อเข้าใช้งานระบบคลังข้อสอบ</p>
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-light border small text-dark" id="gprof-email-badge">
+          <i class="fa-solid fa-envelope text-primary"></i>
+          <span id="gprof-email-display">-</span>
+        </div>
+      </div>
+
+      <div class="card-body p-4 px-sm-5 pb-5">
+        <form id="google-profile-form" onsubmit="handleGoogleProfileSubmit(event); return false;">
+          <div class="row g-3 mb-3">
+            <div class="col-4">
+              <label class="form-label fw-bold">คำนำหน้า</label>
+              <select class="form-select" id="gprof-title-select" required onchange="handleGoogleProfilePrefixChange(this.value)">
+                <option value="" disabled selected>เลือก</option>
+                <option value="นาย">นาย</option>
+                <option value="นาง">นาง</option>
+                <option value="นางสาว">นางสาว</option>
+                <option value="ว่าที่ร้อยตรี">ว่าที่ร้อยตรี</option>
+                <option value="ดร.">ดร.</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
+            </div>
+            <div class="col-8 d-none" id="gprof-title-other-container">
+              <label class="form-label fw-bold">ระบุคำนำหน้า</label>
+              <input type="text" class="form-control" id="gprof-title-other" placeholder="เช่น ดร. / ผศ.">
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label class="form-label fw-bold">ชื่อ (First Name)</label>
+              <input type="text" class="form-control" id="gprof-firstname" placeholder="ชื่อจริง" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-bold">นามสกุล (Last Name)</label>
+              <input type="text" class="form-control" id="gprof-lastname" placeholder="นามสกุล" required>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-12">
+              <label class="form-label fw-bold">ตำแหน่ง (Position)</label>
+              <select class="form-select" id="gprof-position-select" required onchange="handleGoogleProfilePositionChange(this.value)">
+                <option value="" disabled selected>-- เลือกตำแหน่ง --</option>
+                <option value="ครูผู้สอน">ครูผู้สอน</option>
+                <option value="ผู้อำนวยการโรงเรียน">ผู้อำนวยการโรงเรียน</option>
+                <option value="รองผู้อำนวยการโรงเรียน">รองผู้อำนวยการโรงเรียน</option>
+                <option value="ศึกษานิเทศก์">ศึกษานิเทศก์</option>
+                <option value="บุคลากรทางการศึกษา">บุคลากรทางการศึกษา</option>
+                <option value="อื่นๆ">อื่นๆ (โปรดระบุ)</option>
+              </select>
+            </div>
+            <div class="col-12 d-none" id="gprof-position-other-container">
+              <label class="form-label fw-bold">ระบุตำแหน่ง</label>
+              <input type="text" class="form-control" id="gprof-position-other" placeholder="เช่น เจ้าหน้าที่ ICT">
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-6" id="gprof-school-group-col">
+              <label class="form-label fw-bold">กลุ่มโรงเรียน</label>
+              <select class="form-select" id="gprof-school-group-select" required onchange="handleGoogleProfileSchoolGroupChange(this.value)">
+                <option value="" disabled selected>-- เลือกกลุ่มโรงเรียน --</option>
+              </select>
+            </div>
+            <div class="col-6" id="gprof-school-name-col">
+              <label class="form-label fw-bold">สถานศึกษา</label>
+              <select class="form-select" id="gprof-workplace-select" required onchange="handleGoogleProfileWorkplaceChange(this.value)">
+                <option value="" disabled selected>-- เลือกสถานศึกษา --</option>
+              </select>
+            </div>
+            <div class="col-12 d-none" id="gprof-workplace-other-container">
+              <label class="form-label fw-bold">ระบุชื่อสถานศึกษา / หน่วยงาน</label>
+              <input type="text" class="form-control" id="gprof-workplace-other" placeholder="เช่น โรงเรียน...">
+            </div>
+          </div>
+
+          <button type="button" onclick="handleGoogleProfileSubmit(event)" class="btn btn-success w-100 py-3 fw-bold mb-3 shadow-sm" style="border-radius: 12px; font-size: 1.05rem;" id="gprof-submit-btn">
+            <i class="fa-solid fa-check-circle me-2"></i> ยืนยันข้อมูลและเข้าสู่ระบบ
+          </button>
+
+          <div class="text-center">
+            <button type="button" class="btn btn-link text-secondary small fw-bold p-0 text-decoration-none border-0 bg-transparent" onclick="window.toggleAuthForm('login')">
+              <i class="fa-solid fa-arrow-left me-1"></i> กลับไปหน้าเข้าสู่ระบบ
+            </button>
           </div>
         </form>
       </div>

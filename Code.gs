@@ -94,6 +94,15 @@ function handleApiRequest(action, payload, args, authUser, authPass) {
       case 'logoutSession':
         result = logoutSession(args[0] || payload.token || authUser);
         break;
+      case 'getPublicAuthConfig':
+        result = getPublicAuthConfig();
+        break;
+      case 'loginWithGoogle':
+        result = loginWithGoogle(args[0] || payload.idToken);
+        break;
+      case 'completeGoogleRegistration':
+        result = completeGoogleRegistration(args[0] || payload.idToken, args[1] || payload.profile);
+        break;
       case 'getSchoolsList':
         result = getSchoolsList();
         break;
@@ -183,6 +192,12 @@ function handleApiRequest(action, payload, args, authUser, authPass) {
       case 'saveGeminiApiKey':
         result = saveGeminiApiKey(authUser, authPass, args[0] || payload.key);
         break;
+      case 'getGoogleAuthConfig':
+        result = getGoogleAuthConfig(authUser, authPass);
+        break;
+      case 'saveGoogleAuthConfig':
+        result = saveGoogleAuthConfig(authUser, authPass, args[0] !== undefined ? args[0] : payload.clientId, args[1] !== undefined ? args[1] : payload.autoApprove);
+        break;
       case 'getSystemFolders':
         result = getSystemFolders(authUser, authPass);
         break;
@@ -271,7 +286,7 @@ function generateSessionToken(username, role) {
     createdAt: Date.now()
   };
   const cache = CacheService.getScriptCache();
-  cache.put('sess_' + token, JSON.stringify(sessionData), 14400); // 4-hour cache
+  cache.put('sess_' + token, JSON.stringify(sessionData), 21600); // 6-hour cache
   return token;
 }
 
@@ -1757,6 +1772,279 @@ function toggleAutoSolutionTrigger(adminUserOrToken, adminPassOrNull, enable, op
       );
     } catch (logErr) {}
     return res;
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/* ==========================================================================
+   GOOGLE SIGN-IN AUTHENTICATION & ADMIN SETTINGS
+   ========================================================================== */
+
+/**
+ * Verifies a Google Identity Services ID Token via Google tokeninfo endpoint.
+ * Ensures token signature is valid (200 OK), aud matches configured Client ID,
+ * email is verified, and token has not expired.
+ */
+function verifyGoogleIdToken_(idToken) {
+  if (!idToken || typeof idToken !== 'string') {
+    return { valid: false, error: 'ไม่พบโทเคนยืนยันตัวตนจาก Google' };
+  }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const configuredClientId = String(props.getProperty('GOOGLE_CLIENT_ID') || '').trim();
+    if (!configuredClientId) {
+      return { valid: false, error: 'ระบบยังไม่ได้เปิดใช้งานการเข้าสู่ระบบด้วย Google' };
+    }
+
+    const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), {
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) {
+      return { valid: false, error: 'โทเคนจาก Google ไม่ถูกต้องหรือหมดอายุแล้ว กรุณาลองใหม่อีกครั้ง' };
+    }
+
+    const data = JSON.parse(res.getContentText());
+    if (String(data.aud || '').trim() !== configuredClientId) {
+      return { valid: false, error: 'Google Client ID ไม่ตรงกับการตั้งค่าของระบบ' };
+    }
+
+    const isEmailVerified = (data.email_verified === true || String(data.email_verified) === 'true');
+    const cleanEmail = String(data.email || '').trim().toLowerCase();
+    if (!cleanEmail || !isEmailVerified) {
+      return { valid: false, error: 'บัญชี Google ของท่านยังไม่ได้ยืนยันอีเมล' };
+    }
+
+    if (data.exp && Number(data.exp) * 1000 < Date.now()) {
+      return { valid: false, error: 'เซสชัน Google หมดอายุแล้ว กรุณากดเข้าสู่ระบบใหม่อีกครั้ง' };
+    }
+
+    return {
+      valid: true,
+      email: cleanEmail,
+      name: String(data.name || '').trim(),
+      picture: String(data.picture || '').trim(),
+      sub: String(data.sub || '').trim()
+    };
+  } catch (e) {
+    return { valid: false, error: 'ตรวจสอบ Google ID Token ไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+/**
+ * Public endpoint returning non-sensitive auth configuration for the login page.
+ */
+function getPublicAuthConfig() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const clientId = String(props.getProperty('GOOGLE_CLIENT_ID') || '').trim();
+    const autoApproveProp = props.getProperty('GOOGLE_AUTO_APPROVE');
+    const autoApprove = (autoApproveProp === null) ? true : (autoApproveProp !== 'false');
+    return {
+      success: true,
+      googleEnabled: !!clientId,
+      googleClientId: clientId,
+      autoApprove: autoApprove
+    };
+  } catch (e) {
+    return { success: false, googleEnabled: false, error: e.toString() };
+  }
+}
+
+/**
+ * Admin-only: Reads Google Sign-In settings from ScriptProperties.
+ */
+function getGoogleAuthConfig(adminUserOrToken, adminPassOrNull) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    const props = PropertiesService.getScriptProperties();
+    const clientId = String(props.getProperty('GOOGLE_CLIENT_ID') || '').trim();
+    const autoApproveProp = props.getProperty('GOOGLE_AUTO_APPROVE');
+    const autoApprove = (autoApproveProp === null) ? true : (autoApproveProp !== 'false');
+    return {
+      success: true,
+      clientId: clientId,
+      autoApprove: autoApprove
+    };
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Admin-only: Saves Google OAuth Client ID and Auto-Approve mode in ScriptProperties.
+ */
+function saveGoogleAuthConfig(adminUserOrToken, adminPassOrNull, clientId, autoApprove) {
+  try {
+    if (!validateCredentials(adminUserOrToken, adminPassOrNull, 'Admin')) {
+      return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+    const props = PropertiesService.getScriptProperties();
+    const cleanId = String(clientId || '').trim();
+    if (cleanId) {
+      props.setProperty('GOOGLE_CLIENT_ID', cleanId);
+    } else {
+      props.deleteProperty('GOOGLE_CLIENT_ID');
+    }
+
+    const approveStr = (autoApprove === false || String(autoApprove) === 'false') ? 'false' : 'true';
+    props.setProperty('GOOGLE_AUTO_APPROVE', approveStr);
+
+    try {
+      const sess = validateSessionToken(adminUserOrToken, 'Admin') || validateSessionToken(adminPassOrNull, 'Admin');
+      const actor = (sess && sess.username) ? sess.username : String(adminUserOrToken || 'Admin');
+      DBManager.logActivity(
+        actor,
+        'UPDATE_GOOGLE_AUTH',
+        cleanId ? ('ตั้งค่า Google Sign-In (autoApprove=' + approveStr + ')') : 'ปิดการใช้งาน Google Sign-In'
+      );
+    } catch (logErr) {}
+
+    return {
+      success: true,
+      clientId: cleanId,
+      autoApprove: approveStr === 'true',
+      message: cleanId ? 'บันทึกการตั้งค่า Google Sign-In เรียบร้อยแล้ว' : 'ปิดการใช้งาน Google Sign-In เรียบร้อยแล้ว'
+    };
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Authenticates a user using a Google Sign-In ID Token.
+ * Existing Approved users are logged in immediately; first-time emails return needsProfileCompletion.
+ */
+function loginWithGoogle(idToken) {
+  try {
+    const verified = verifyGoogleIdToken_(idToken);
+    if (!verified || !verified.valid) {
+      return { success: false, error: (verified && verified.error) || 'ไม่สามารถยืนยันบัญชี Google ได้' };
+    }
+
+    const user = DBManager.getUserByUsername(verified.email);
+    if (!user) {
+      return {
+        success: false,
+        needsProfileCompletion: true,
+        email: verified.email,
+        googleName: verified.name,
+        googlePicture: verified.picture
+      };
+    }
+
+    if (user.Status !== 'Approved') {
+      return {
+        success: false,
+        error: 'บัญชีนี้อยู่ระหว่างรอผู้ดูแลระบบอนุมัติการเข้าใช้งาน'
+      };
+    }
+
+    const sessionToken = generateSessionToken(user.Username, user.Role);
+    try {
+      DBManager.logActivity(user.Username, 'LOGIN_GOOGLE', 'เข้าสู่ระบบด้วย Google Sign-In สำเร็จ');
+    } catch (logErr) {}
+
+    const profile = { ...user };
+    delete profile.Password;
+    return {
+      success: true,
+      profile: profile,
+      sessionToken: sessionToken
+    };
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  }
+}
+
+/**
+ * Completes registration for a first-time Google Sign-In user using server-verified email from idToken.
+ */
+function completeGoogleRegistration(idToken, profileData) {
+  try {
+    const verified = verifyGoogleIdToken_(idToken);
+    if (!verified || !verified.valid) {
+      return { success: false, error: (verified && verified.error) || 'โทเคน Google หมดอายุหรือไม่ถูกต้อง กรุณากดเข้าสู่ระบบใหม่' };
+    }
+
+    const existing = DBManager.getUserByUsername(verified.email);
+    if (existing) {
+      if (existing.Status === 'Approved') {
+        const tokenExisting = generateSessionToken(existing.Username, existing.Role);
+        const sanitizedExisting = { ...existing };
+        delete sanitizedExisting.Password;
+        return {
+          success: true,
+          autoApproved: true,
+          profile: sanitizedExisting,
+          sessionToken: tokenExisting
+        };
+      }
+      return { success: false, error: 'บัญชีนี้อยู่ระหว่างรอผู้ดูแลระบบอนุมัติการเข้าใช้งาน' };
+    }
+
+    const data = profileData || {};
+    const props = PropertiesService.getScriptProperties();
+    const autoApproveProp = props.getProperty('GOOGLE_AUTO_APPROVE');
+    const autoApprove = (autoApproveProp === null) ? true : (autoApproveProp !== 'false');
+
+    const cleanData = {
+      Username: verified.email,
+      Password: DBManager.hashNewPassword(Utilities.getUuid() + '_' + Date.now()),
+      Title: String(data.title || '').trim(),
+      FirstName: String(data.firstName || '').trim(),
+      LastName: String(data.lastName || '').trim(),
+      Position: String(data.position || '').trim(),
+      Workplace: String(data.workplace || '').trim(),
+      SchoolGroup: String(data.schoolGroup || '').trim(),
+      Role: 'User',
+      Status: autoApprove ? 'Approved' : 'Pending'
+    };
+
+    if (!cleanData.Title || !cleanData.FirstName || !cleanData.LastName || !cleanData.Position || !cleanData.Workplace) {
+      return { success: false, error: 'กรุณากรอกข้อมูลคำนำหน้า ชื่อ นามสกุล ตำแหน่ง และสังกัดให้ครบถ้วน' };
+    }
+
+    if (!cleanData.SchoolGroup || cleanData.SchoolGroup === 'อื่นๆ') {
+      const schools = DBManager.getSchools();
+      const match = schools.find(s => s.school && cleanData.Workplace.indexOf(s.school) !== -1);
+      if (match && match.cluster) {
+        cleanData.SchoolGroup = match.cluster;
+      } else {
+        const matchGroup = cleanData.Workplace.match(/กลุ่ม[^\)]+/);
+        cleanData.SchoolGroup = matchGroup ? matchGroup[0] : (cleanData.SchoolGroup || '-');
+      }
+    }
+
+    DBManager.insertUser(cleanData);
+
+    const insertedUser = DBManager.getUserByUsername(cleanData.Username) || cleanData;
+    const sanitizedProfile = { ...insertedUser };
+    delete sanitizedProfile.Password;
+
+    if (autoApprove) {
+      const sessionToken = generateSessionToken(sanitizedProfile.Username, sanitizedProfile.Role || 'User');
+      try {
+        DBManager.logActivity(sanitizedProfile.Username, 'REGISTER_GOOGLE', 'สมัครสมาชิกและเข้าสู่ระบบอัตโนมัติผ่าน Google Sign-In');
+      } catch (logErr) {}
+      return {
+        success: true,
+        autoApproved: true,
+        profile: sanitizedProfile,
+        sessionToken: sessionToken
+      };
+    }
+
+    try {
+      DBManager.logActivity(sanitizedProfile.Username, 'REGISTER_GOOGLE', 'ส่งคำขอลงทะเบียนผ่าน Google Sign-In (รออนุมัติ)');
+    } catch (logErr) {}
+    return {
+      success: true,
+      autoApproved: false,
+      message: 'ส่งคำขอลงทะเบียนเรียบร้อยแล้ว กรุณารอผู้ดูแลระบบอนุมัติเพื่อเข้าใช้งาน'
+    };
   } catch (e) {
     return { success: false, error: e.toString() };
   }

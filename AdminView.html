@@ -118,6 +118,29 @@
             </div>
           </div>
         </div>
+
+        <!-- Google Sign-In Settings Card -->
+        <div class="card glass-card mt-4">
+          <div class="card-header bg-transparent border-0 pt-4 px-4">
+            <h5 class="fw-bold"><i class="fa-brands fa-google text-danger me-2"></i> ตั้งค่าเข้าสู่ระบบด้วย Google</h5>
+          </div>
+          <div class="card-body px-4 pb-4">
+            <div class="mb-3">
+              <label class="form-label fw-bold">Google OAuth Client ID</label>
+              <input type="text" class="form-control" id="settings-google-client-id" placeholder="เช่น 1234567890-xxxx.apps.googleusercontent.com">
+              <div class="form-text mt-2 text-muted">วาง Client ID จาก Google Cloud Console (Authorized JS origin: https://ednan1onetbank.vercel.app) เพื่อเปิดปุ่ม "เข้าสู่ระบบด้วย Google"</div>
+            </div>
+            <div class="form-check form-switch mb-3">
+              <input class="form-check-input" type="checkbox" role="switch" id="settings-google-auto-approve" checked>
+              <label class="form-check-label fw-bold" for="settings-google-auto-approve">อนุมัติผู้ใช้งาน Google ใหม่อัตโนมัติ (แนะนำ)</label>
+              <div class="form-text text-muted small">หากปิด ผู้ที่ล็อกอิน Google ครั้งแรกจะต้องรอแอดมินกดอนุมัติในเมนูจัดการผู้ใช้งานก่อนเข้าใช้งาน</div>
+            </div>
+            <div class="form-text mb-3" id="google-auth-status-text">กำลังโหลดสถานะ...</div>
+            <button type="button" class="btn btn-primary w-100 fw-bold" id="save-google-auth-btn">
+              <i class="fa-solid fa-floppy-disk me-1"></i> บันทึกการตั้งค่า Google Login
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Processing Status and Bounding Box View -->
@@ -1082,6 +1105,7 @@
   function initAdminView() {
     console.log("Admin View Initialized");
     loadAdminApiKey();
+    if (typeof loadGoogleAuthSettings === 'function') loadGoogleAuthSettings();
   }
 
   // Handle PDF file selection
@@ -2097,6 +2121,63 @@
       notify('เกิดข้อผิดพลาด', err.toString(), 'error');
     }
   });
+
+  // Load Google Sign-In Admin Settings
+  async function loadGoogleAuthSettings() {
+    var input = document.getElementById('settings-google-client-id');
+    var toggle = document.getElementById('settings-google-auto-approve');
+    var statusText = document.getElementById('google-auth-status-text');
+    if (!input || !statusText) return;
+
+    statusText.innerHTML = '<span class="text-muted">กำลังโหลดสถานะ...</span>';
+    try {
+      const res = await runBackend('getGoogleAuthConfig', []);
+      if (res && res.success) {
+        input.value = res.clientId || '';
+        if (toggle) toggle.checked = (res.autoApprove !== false);
+        if (res.clientId) {
+          statusText.innerHTML = '<span class="text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> เปิดใช้งาน Google Sign-In แล้ว</span>';
+        } else {
+          statusText.innerHTML = '<span class="text-warning fw-bold"><i class="fa-solid fa-circle-info me-1"></i> ยังไม่ได้ตั้งค่า Google Client ID (ระบบแสดงเฉพาะปุ่ม Login ปกติ)</span>';
+        }
+      } else {
+        statusText.innerHTML = '<span class="text-danger">ไม่สามารถโหลดสถานะได้: ' + ((res && res.error) || '') + '</span>';
+      }
+    } catch (err) {
+      statusText.innerHTML = '<span class="text-danger">เกิดข้อผิดพลาด: ' + err.toString() + '</span>';
+    }
+  }
+
+  // Save Google Sign-In Admin Settings
+  const saveGoogleAuthBtn = document.getElementById('save-google-auth-btn');
+  if (saveGoogleAuthBtn) {
+    saveGoogleAuthBtn.addEventListener('click', async function() {
+      var input = document.getElementById('settings-google-client-id');
+      var toggle = document.getElementById('settings-google-auto-approve');
+      var clientId = input ? input.value.trim() : '';
+      var autoApprove = toggle ? !!toggle.checked : true;
+
+      if (clientId && !clientId.endsWith('.apps.googleusercontent.com')) {
+        notify('รูปแบบไม่ถูกต้อง', 'Google OAuth Client ID มักจะลงท้ายด้วย .apps.googleusercontent.com กรุณาตรวจสอบอีกครั้ง', 'warning');
+        return;
+      }
+
+      showLoader('กำลังบันทึกการตั้งค่า Google Login...');
+      try {
+        const res = await runBackend('saveGoogleAuthConfig', [clientId, autoApprove]);
+        hideLoader();
+        if (res && res.success) {
+          notify('บันทึกสำเร็จ', res.message, 'success');
+          loadGoogleAuthSettings();
+        } else {
+          notify('ข้อผิดพลาด', (res && res.error) || 'บันทึกไม่สำเร็จ', 'error');
+        }
+      } catch (err) {
+        hideLoader();
+        notify('เกิดข้อผิดพลาด', err.toString(), 'error');
+      }
+    });
+  }
 
   // Reset API Key to default
   document.getElementById('reset-api-key-btn').addEventListener('click', async function() {

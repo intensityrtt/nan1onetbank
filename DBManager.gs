@@ -772,8 +772,8 @@ var DBManager = (function() {
       const uCol = headerValues.indexOf('Username');
       const searchCol = uCol !== -1 ? uCol + 1 : 1;
       
-      const usernames = sheet.getRange(2, searchCol, lastRow - 1, 1).getValues().map(r => String(r[0]).trim());
-      const idx = usernames.indexOf(String(username).trim());
+      const usernames = sheet.getRange(2, searchCol, lastRow - 1, 1).getValues().map(r => String(r[0]).trim().toLowerCase());
+      const idx = usernames.indexOf(String(username).trim().toLowerCase());
       if (idx === -1) return null;
       
       const rowData = sheet.getRange(idx + 2, 1, 1, headerValues.length).getValues()[0];
@@ -816,8 +816,8 @@ var DBManager = (function() {
       const uCol = headerValues.indexOf('Username');
       const searchCol = uCol !== -1 ? uCol + 1 : 1;
       
-      const usernames = sheet.getRange(2, searchCol, lastRow - 1, 1).getValues().map(r => String(r[0]).trim());
-      const idx = usernames.indexOf(String(username).trim());
+      const usernames = sheet.getRange(2, searchCol, lastRow - 1, 1).getValues().map(r => String(r[0]).trim().toLowerCase());
+      const idx = usernames.indexOf(String(username).trim().toLowerCase());
       if (idx === -1) return false;
       
       const rowNum = idx + 2;
