@@ -417,7 +417,11 @@
         })
         .catch(err => {
           console.error("API Call Error (" + funcName + "): ", err);
-          reject(err);
+          if (err && /failed to fetch|networkerror|load failed/i.test(String(err.message || err))) {
+            reject(new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ชั่วคราว (อาจเกิดจากหมดเวลาเชื่อมต่อ 60 วินาที หรืออินเทอร์เน็ตสะดุด) กรุณาลองใหม่อีกครั้ง'));
+          } else {
+            reject(err);
+          }
         });
       });
     };
@@ -2364,7 +2368,13 @@
         if (d === null || d === undefined) reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
         else resolve(d);
       })
-      .catch(e => reject(e));
+      .catch(e => {
+        if (e && /failed to fetch|networkerror|load failed/i.test(String(e.message || e))) {
+          reject(new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ชั่วคราว (อาจเกิดจากหมดเวลาเชื่อมต่อ 60 วินาที หรืออินเทอร์เน็ตสะดุด) กรุณาลองใหม่อีกครั้ง'));
+        } else {
+          reject(e);
+        }
+      });
     });
   }
 </script>
@@ -3100,6 +3110,7 @@
               <div class="col-md-2">
                 <label class="form-label fw-bold small">ขนาดชุด (Batch Size)</label>
                 <select class="form-select form-select-sm" id="batch-realign-size">
+                  <option value="5">5 ข้อ (แนะนำ / เร็ว)</option>
                   <option value="10">10 ข้อ</option>
                   <option value="20" selected>20 ข้อ</option>
                   <option value="50">50 ข้อ</option>
@@ -3116,6 +3127,9 @@
             <div class="mt-3">
               <button type="button" class="btn btn-primary fw-bold px-4 py-2" id="btn-start-batch-realign" onclick="executeBatchRealign()">
                 <i class="fa-solid fa-play me-2"></i> เริ่มรัน AI Batch Re-align
+              </button>
+              <button type="button" class="btn btn-danger fw-bold px-3 py-2 d-none ms-2" id="btn-stop-batch-realign" onclick="stopBatchRealignLoop()">
+                <i class="fa-solid fa-stop me-1"></i> หยุด
               </button>
             </div>
           </div>
@@ -4407,7 +4421,13 @@
         if (d === null || d === undefined) reject(new Error('เซิร์ฟเวอร์ส่งคืนข้อมูลว่างเปล่า (Null Response)'));
         else resolve(d);
       })
-      .catch(e => reject(e));
+      .catch(e => {
+        if (e && /failed to fetch|networkerror|load failed/i.test(String(e.message || e))) {
+          reject(new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ชั่วคราว (อาจเกิดจากหมดเวลาเชื่อมต่อ 60 วินาที หรืออินเทอร์เน็ตสะดุด) กรุณาลองใหม่อีกครั้ง'));
+        } else {
+          reject(e);
+        }
+      });
     });
   }
 
@@ -4943,31 +4963,52 @@
   };
 
   /**
-   * Executes AI Batch Re-alignment.
+   * Retries a single short GAS micro-batch once if the browser aborts/times out on fetch.
+   */
+  async function runBackendMicroBatchWithRetry(funcName, args) {
+    try {
+      return await runBackend(funcName, args);
+    } catch (err) {
+      const msg = String((err && err.message) || err || '');
+      if (/failed to fetch|ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์|networkerror|load failed|timeout/i.test(msg)) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return await runBackend(funcName, args);
+      }
+      throw err;
+    }
+  }
+
+  let _stopBatchRealignLoop = false;
+
+  window.stopBatchRealignLoop = function() {
+    _stopBatchRealignLoop = true;
+    const stopBtn = document.getElementById('btn-stop-batch-realign');
+    const statusText = document.getElementById('batch-realign-status-text');
+    if (stopBtn) stopBtn.disabled = true;
+    if (statusText) statusText.innerText = 'กำลังหยุดการทำงานหลังจบรอบปัจจุบัน...';
+  };
+
+  /**
+   * Executes AI Batch Re-alignment in 5-item micro-batches to prevent HTTP/GAS timeouts.
    */
   window.executeBatchRealign = async function() {
     const grade = document.getElementById('batch-realign-grade').value;
     const subject = document.getElementById('batch-realign-subject').value;
     const year = document.getElementById('batch-realign-year').value;
-    const batchSize = parseInt(document.getElementById('batch-realign-size').value) || 20;
+    const targetTotal = parseInt(document.getElementById('batch-realign-size').value, 10) || 20;
     const onlyUnmatched = document.getElementById('batch-only-unmatched').checked;
+    const MICRO_BATCH_SIZE = 5;
 
     const btn = document.getElementById('btn-start-batch-realign');
+    const stopBtn = document.getElementById('btn-stop-batch-realign');
     const progContainer = document.getElementById('batch-realign-progress-container');
     const progBar = document.getElementById('batch-realign-progressbar');
     const statusText = document.getElementById('batch-realign-status-text');
     const tbody = document.getElementById('batch-realign-results-tbody');
 
-    const criteria = {
-      grade: grade,
-      subject: subject,
-      year: year,
-      onlyUnmatched: onlyUnmatched
-    };
-
     const confirmRes = await Swal.fire({
       title: 'ยืนยันเริ่ม AI Batch Re-align?',
-      text: `ระบบจะวิเคราะห์และปรับปรุงตัวชี้วัดข้อสอบชุดละ ${batchSize} ข้อ ให้ตรงกับผัง Test Blueprint 2569 อัตโนมัติ`,
+      text: `ระบบจะวิเคราะห์และปรับปรุงตัวชี้วัดข้อสอบจำนวน ${targetTotal} ข้อ (ทยอยส่งรอบละ ${MICRO_BATCH_SIZE} ข้อเพื่อความเสถียร) ให้ตรงกับผัง Test Blueprint 2569 อัตโนมัติ`,
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'เริ่มดำเนินการ',
@@ -4977,23 +5018,55 @@
 
     if (!confirmRes.isConfirmed) return;
 
+    _stopBatchRealignLoop = false;
     btn.disabled = true;
+    if (stopBtn) {
+      stopBtn.classList.remove('d-none');
+      stopBtn.disabled = false;
+    }
     progContainer.classList.remove('d-none');
-    progBar.style.width = '20%';
-    progBar.innerText = 'กำลังส่งข้อมูลให้ Gemini AI...';
+    progBar.style.width = '10%';
+    progBar.innerText = 'กำลังเริ่มต้น...';
     statusText.innerText = 'กำลังวิเคราะห์ข้อสอบและจับคู่ตัวชี้วัด Blueprint 2569...';
+    tbody.innerHTML = '';
+
+    const skipIds = [];
+    let totalProcessedAll = 0;
+    let totalUpdatedAll = 0;
+    let totalFailedAll = 0;
+    let round = 0;
 
     try {
-      const res = await runBackend('batchRealignQuestionsWithAI', [criteria, batchSize]);
-      progBar.style.width = '100%';
-      progBar.innerText = 'เสร็จสมบูรณ์';
+      while (totalProcessedAll < targetTotal) {
+        if (_stopBatchRealignLoop) break;
+        round++;
+        const stepSize = Math.min(MICRO_BATCH_SIZE, targetTotal - totalProcessedAll);
+        statusText.innerText = `รอบที่ ${round}: กำลังส่งข้อสอบ ${stepSize} ข้อให้ Gemini AI วิเคราะห์ตัวชี้วัด (คืบหน้า ${totalProcessedAll}/${targetTotal} ข้อ)...`;
 
-      if (res && res.success) {
-        statusText.innerText = `ประมวลผลสำเร็จ ${res.totalProcessed} ข้อ (อัปเดตข้อมูลแล้ว ${res.updatedCount} ข้อ จากที่ตรงเงื่อนไขทั้งหมด ${res.totalEligible} ข้อ)`;
-        
-        let html = '';
+        const criteria = {
+          grade: grade,
+          subject: subject,
+          year: year,
+          onlyUnmatched: onlyUnmatched,
+          skipQuestionIds: skipIds,
+          maxRuntimeMs: 55000
+        };
+
+        const res = await runBackendMicroBatchWithRetry('batchRealignQuestionsWithAI', [criteria, stepSize]);
+        if (!res || !res.success) {
+          throw new Error((res && res.error) ? res.error : 'การประมวลผลล้มเหลว');
+        }
+
+        totalProcessedAll += (res.totalProcessed || 0);
+        totalUpdatedAll += (res.updatedCount || 0);
+        totalFailedAll += (res.failedCount || 0);
+
         if (res.results && res.results.length > 0) {
+          let html = '';
           res.results.forEach(r => {
+            if (r.questionId && !skipIds.includes(r.questionId)) {
+              skipIds.push(r.questionId);
+            }
             if (r.status === 'success') {
               html += `
                 <tr class="table-success">
@@ -5014,22 +5087,40 @@
               `;
             }
           });
-        } else {
-          html = '<tr><td colspan="5" class="text-center py-4 text-muted">ไม่พบข้อสอบที่ต้องปรับปรุงในเงื่อนไขนี้</td></tr>';
+          tbody.insertAdjacentHTML('afterbegin', html);
+        } else if (round === 1) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">ไม่พบข้อสอบที่ต้องปรับปรุงในเงื่อนไขนี้</td></tr>';
         }
 
-        tbody.innerHTML = html;
-        runAuditHealthCheck();
-        notify('Batch Re-align สำเร็จ', `ปรับปรุงตัวชี้วัดเรียบร้อยแล้ว ${res.updatedCount} ข้อ`, 'success');
-      } else {
-        throw new Error((res && res.error) ? res.error : 'การประมวลผลล้มเหลว');
+        const pct = Math.min(100, Math.round((totalProcessedAll / Math.max(targetTotal, 1)) * 100));
+        progBar.style.width = `${Math.max(pct, 15)}%`;
+        progBar.innerText = `${pct}%`;
+        const remainText = (res.remainingEstimate !== undefined) ? `, คงเหลือ ~${res.remainingEstimate} ข้อ` : '';
+        statusText.innerText = `รอบที่ ${round} เสร็จสิ้น: อัปเดตสำเร็จสะสม ${totalUpdatedAll} ข้อ (ล้มเหลว ${totalFailedAll} ข้อ${remainText})`;
+
+        if ((res.remainingEstimate !== undefined && res.remainingEstimate <= 0) || res.totalProcessed === 0) {
+          break;
+        }
       }
+
+      progBar.style.width = '100%';
+      progBar.innerText = _stopBatchRealignLoop ? 'หยุดการทำงานแล้ว' : 'เสร็จสมบูรณ์';
+      notify(
+        _stopBatchRealignLoop ? 'หยุดการทำงานชั่วคราว' : 'Batch Re-align สำเร็จ',
+        `ปรับปรุงตัวชี้วัดเรียบร้อยแล้ว ${totalUpdatedAll} ข้อ` + (totalFailedAll > 0 ? ` (ข้ามข้อผิดพลาด ${totalFailedAll} ข้อ)` : ''),
+        totalUpdatedAll > 0 ? 'success' : 'info'
+      );
     } catch (err) {
       console.error(err);
       statusText.innerText = 'เกิดข้อผิดพลาด: ' + err.toString();
-      notify('ข้อผิดพลาด', err.toString(), 'error');
+      notify('ข้อผิดพลาด', err.message || err.toString(), 'error');
     } finally {
       btn.disabled = false;
+      if (stopBtn) {
+        stopBtn.classList.add('d-none');
+        stopBtn.disabled = false;
+      }
+      runAuditHealthCheck();
     }
   };
 
@@ -5153,10 +5244,6 @@
     _stopBatchSolLoop = false;
     btnSingle.disabled = true;
     btnAuto.disabled = true;
-    if (continuousMode) {
-      btnStop.classList.remove('d-none');
-      btnStop.disabled = false;
-    }
 
     progContainer.classList.remove('d-none');
     progBar.style.width = '10%';
@@ -5164,27 +5251,40 @@
     tbody.innerHTML = '';
 
     const skipIds = [];
+    const MICRO_BATCH_SIZE = 5;
+    const stepBase = Math.min(batchSize, MICRO_BATCH_SIZE);
+    let totalProcessedAll = 0;
     let totalUpdatedAll = 0;
     let totalFailedAll = 0;
     let initialMissingTotal = null;
     let round = 0;
 
+    if (continuousMode || batchSize > stepBase) {
+      btnStop.classList.remove('d-none');
+      btnStop.disabled = false;
+    }
+
     try {
       while (true) {
         round++;
         if (_stopBatchSolLoop) break;
+        const requestCount = continuousMode
+          ? stepBase
+          : Math.min(stepBase, batchSize - totalProcessedAll);
+        if (requestCount <= 0) break;
 
-        statusText.innerText = `รอบที่ ${round}: กำลังส่งข้อสอบให้ Gemini AI สร้างเฉลยละเอียด (ชุดละ ${batchSize} ข้อ)...`;
+        statusText.innerText = `รอบที่ ${round}: กำลังส่งข้อสอบให้ Gemini AI สร้างเฉลยละเอียด (ชุดละ ${requestCount} ข้อ)...`;
         const criteria = {
           grade: grade,
           subject: subject,
           year: year,
           updateAnswer: updateAnswer,
           includeImageOnlySolutions: includeImageOnlySolutions,
-          skipQuestionIds: skipIds
+          skipQuestionIds: skipIds,
+          maxRuntimeMs: 55000
         };
 
-        const res = await runBackend('batchGenerateMissingSolutionsWithAI', [criteria, batchSize]);
+        const res = await runBackendMicroBatchWithRetry('batchGenerateMissingSolutionsWithAI', [criteria, requestCount]);
         if (!res || !res.success) {
           throw new Error((res && res.error) ? res.error : 'การประมวลผลล้มเหลว');
         }
@@ -5193,6 +5293,7 @@
           initialMissingTotal = res.totalEligibleBefore || 0;
         }
 
+        totalProcessedAll += (res.totalProcessed || 0);
         totalUpdatedAll += (res.updatedCount || 0);
         totalFailedAll += (res.failedCount || 0);
 
@@ -5236,14 +5337,16 @@
         progBar.innerText = `${pct}%`;
         statusText.innerText = `รอบที่ ${round} เสร็จสิ้น: สร้างเฉลยสำเร็จสะสม ${totalUpdatedAll} ข้อ (ล้มเหลว ${totalFailedAll} ข้อ, เหลืออีก ~${res.remainingEstimate} ข้อ)`;
 
-        if (!continuousMode || res.remainingEstimate <= 0 || res.totalProcessed === 0 || (res.updatedCount === 0 && res.failedCount === 0)) {
+        if (res.remainingEstimate <= 0 || res.totalProcessed === 0 || (res.updatedCount === 0 && res.failedCount === 0)) {
+          break;
+        }
+        if (!continuousMode && totalProcessedAll >= batchSize) {
           break;
         }
       }
 
       progBar.style.width = '100%';
       progBar.innerText = _stopBatchSolLoop ? 'หยุดการทำงานแล้ว' : 'เสร็จสมบูรณ์';
-      await runMissingSolutionsAudit();
       notify(
         _stopBatchSolLoop ? 'หยุดการทำงานชั่วคราว' : 'สร้างเฉลยละเอียดสำเร็จ',
         `บันทึกเฉลยละเอียดเรียบร้อยแล้ว ${totalUpdatedAll} ข้อ` + (totalFailedAll > 0 ? ` (ข้ามข้อผิดพลาด ${totalFailedAll} ข้อ)` : ''),
@@ -5252,12 +5355,13 @@
     } catch (err) {
       console.error(err);
       statusText.innerText = 'เกิดข้อผิดพลาด: ' + err.toString();
-      notify('ข้อผิดพลาด', err.toString(), 'error');
+      notify('ข้อผิดพลาด', err.message || err.toString(), 'error');
     } finally {
       btnSingle.disabled = false;
       btnAuto.disabled = false;
       btnStop.classList.add('d-none');
       btnStop.disabled = false;
+      runMissingSolutionsAudit();
     }
   };
 

@@ -1472,14 +1472,14 @@ function batchRealignQuestionsWithAI(adminUserOrToken, adminPassOrNull, criteria
       return { success: false, error: 'ปฏิเสธการเข้าถึง: ต้องใช้สิทธิ์ผู้ดูแลระบบ (Admin) เท่านั้น' };
     }
 
-    const result = ImportEngine.batchRealignQuestions(criteria || {}, maxBatchSize || 20);
+    const result = ImportEngine.batchRealignQuestions(criteria || {}, maxBatchSize || 5);
     invalidateSearchFilterCache_();
     DBManager.logActivity(
       adminUserOrToken,
       'BATCH_REALIGN',
       `ปรับปรุงตัวชี้วัดตาม Test Blueprint 2569: ประมวลผล ${result.totalProcessed} ข้อ (สำเร็จ ${result.updatedCount} ข้อ)`
     );
-    return result;
+    return JSON.parse(JSON.stringify(result));
   } catch (e) {
     return { success: false, error: e.toString() };
   }
@@ -1610,7 +1610,7 @@ function autoFillMissingSolutionsBatch() {
       } catch (parseErr) {}
     }
 
-    const result = ImportEngine.batchGenerateMissingSolutions(opts, opts.batchSize || 10);
+    const result = ImportEngine.batchGenerateMissingSolutions({ ...opts, maxRuntimeMs: 240000 }, opts.batchSize || 10);
     if (result && result.updatedCount > 0) {
       invalidateSearchFilterCache_();
     }

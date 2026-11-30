@@ -182,7 +182,7 @@ var ImportEngine = (function() {
                 console.warn(`Key ${k+1} model ${modelName} rate limited and retries exhausted.`);
                 break;
               }
-              const sleepMs = Math.min((retryDelaySec + 1) * 1000, 45000);
+              const sleepMs = Math.min((retryDelaySec + 1) * 1000, 15000);
               console.warn(`Key ${k+1} model ${modelName} 429 rate limit hit. Sleeping ${sleepMs}ms before retry...`);
               Utilities.sleep(sleepMs);
               retries--;
@@ -536,7 +536,8 @@ INSTRUCTIONS:
      */
     realignQuestionWithBlueprint: function(questionObj, base64Image) {
       let imgData = base64Image || null;
-      if (!imgData && questionObj.QuestionImage && questionObj.QuestionImage !== 'undefined' && questionObj.QuestionImage !== 'null') {
+      const combinedTextLen = (String(questionObj.OCRText || '').trim() + ' ' + String(questionObj.DetailedSolution || '').trim()).trim().length;
+      if (!imgData && combinedTextLen < 40 && questionObj.QuestionImage && questionObj.QuestionImage !== 'undefined' && questionObj.QuestionImage !== 'null') {
         try {
           const file = DriveApp.getFileById(questionObj.QuestionImage);
           imgData = Utilities.base64Encode(file.getBlob().getBytes());
@@ -602,41 +603,63 @@ TASK:
      * Iterates through questions matching filterCriteria and updates Google Sheets rows.
      */
     batchRealignQuestions: function(filterCriteria, maxBatchSize) {
-      maxBatchSize = maxBatchSize || 20;
+      filterCriteria = filterCriteria || {};
+      maxBatchSize = Math.min(Math.max(parseInt(maxBatchSize, 10) || 5, 1), 20);
+      const maxRuntimeMs = Math.min(Math.max(parseInt(filterCriteria.maxRuntimeMs, 10) || 55000, 15000), 240000);
+      const skipIds = new Set(Array.isArray(filterCriteria.skipQuestionIds) ? filterCriteria.skipQuestionIds : []);
+
       const allQuestions = DBManager.getAllQuestions();
       if (!allQuestions || allQuestions.length === 0) {
-        return { success: true, totalProcessed: 0, updatedCount: 0, message: "No questions in database." };
+        return {
+          success: true,
+          totalEligible: 0,
+          totalProcessed: 0,
+          updatedCount: 0,
+          failedCount: 0,
+          remainingEstimate: 0,
+          stoppedByTimeBudget: false,
+          results: [],
+          message: "No questions in database."
+        };
       }
 
       // Filter target questions
-      let targetList = allQuestions;
-      if (filterCriteria) {
-        if (filterCriteria.grade) {
-          const cg = String(filterCriteria.grade).trim().toLowerCase();
-          targetList = targetList.filter(q => String(q.Grade || '').trim().toLowerCase() === cg);
-        }
-        if (filterCriteria.subject) {
-          const cs = String(filterCriteria.subject).trim().toLowerCase();
-          targetList = targetList.filter(q => String(q.Subject || '').trim().toLowerCase() === cs);
-        }
-        if (filterCriteria.year) {
-          targetList = targetList.filter(q => String(q.Year || '').trim() === String(filterCriteria.year).trim());
-        }
-        if (filterCriteria.onlyUnmatched && typeof BlueprintMaster !== 'undefined') {
-          targetList = targetList.filter(q => {
-            const norm = BlueprintMaster.normalizeStandardAndIndicator(q.Grade, q.Subject, q.LearningStandard, q.Indicator);
-            return !norm.matched;
-          });
-        }
+      let targetList = allQuestions.filter(q => !skipIds.has(q.QuestionID));
+      if (filterCriteria.grade) {
+        const cg = String(filterCriteria.grade).trim().toLowerCase();
+        targetList = targetList.filter(q => String(q.Grade || '').trim().toLowerCase() === cg);
+      }
+      if (filterCriteria.subject) {
+        const cs = String(filterCriteria.subject).trim().toLowerCase();
+        targetList = targetList.filter(q => String(q.Subject || '').trim().toLowerCase() === cs);
+      }
+      if (filterCriteria.year) {
+        targetList = targetList.filter(q => String(q.Year || '').trim() === String(filterCriteria.year).trim());
+      }
+      if (filterCriteria.onlyUnmatched && typeof BlueprintMaster !== 'undefined') {
+        targetList = targetList.filter(q => {
+          const norm = BlueprintMaster.normalizeStandardAndIndicator(q.Grade, q.Subject, q.LearningStandard, q.Indicator);
+          return !norm.matched;
+        });
       }
 
-      // Limit batch size to prevent script timeouts
+      // Limit batch size and respect runtime budget to avoid HTTP/GAS proxy timeouts
       const batchToProcess = targetList.slice(0, maxBatchSize);
+      const startTime = Date.now();
+      let processedCount = 0;
       let updatedCount = 0;
+      let failedCount = 0;
+      let stoppedByTimeBudget = false;
       const results = [];
 
       for (let i = 0; i < batchToProcess.length; i++) {
+        if (i > 0 && (Date.now() - startTime) > maxRuntimeMs) {
+          stoppedByTimeBudget = true;
+          break;
+        }
+
         const q = batchToProcess[i];
+        processedCount++;
         try {
           const realigned = this.realignQuestionWithBlueprint(q);
           if (realigned && realigned.learningStandard && realigned.indicator) {
@@ -658,10 +681,15 @@ TASK:
               topic: realigned.topic,
               status: 'success'
             });
+          } else {
+            throw new Error('AI ไม่ได้ส่งรหัสมาตรฐานและตัวชี้วัดกลับมา');
           }
           // Small pause to avoid aggressive burst rate limits
-          Utilities.sleep(600);
+          if (i < batchToProcess.length - 1) {
+            Utilities.sleep(250);
+          }
         } catch (itemErr) {
+          failedCount++;
           console.error(`Failed to realign question ${q.QuestionID}: ` + itemErr.toString());
           results.push({
             questionId: q.QuestionID,
@@ -674,8 +702,11 @@ TASK:
       return {
         success: true,
         totalEligible: targetList.length,
-        totalProcessed: batchToProcess.length,
+        totalProcessed: processedCount,
         updatedCount: updatedCount,
+        failedCount: failedCount,
+        remainingEstimate: Math.max(0, targetList.length - updatedCount - failedCount),
+        stoppedByTimeBudget: stoppedByTimeBudget,
         results: results
       };
     },
@@ -783,7 +814,7 @@ TASK:
 
       const batchToProcess = targetList.slice(0, maxBatchSize);
       const startTime = Date.now();
-      const MAX_RUNTIME_MS = 240000;
+      const MAX_RUNTIME_MS = Math.min(Math.max(parseInt(filterCriteria.maxRuntimeMs, 10) || 55000, 15000), 240000);
 
       let processedCount = 0;
       let updatedCount = 0;
@@ -962,7 +993,7 @@ TASK:
                 console.warn(`Embedding API 429 for Key ${k+1} and retries exhausted.`);
                 break; // Try next key
               }
-              const sleepMs = Math.min((retryDelaySec + 1) * 1000, 45000);
+              const sleepMs = Math.min((retryDelaySec + 1) * 1000, 15000);
               console.warn(`Gemini Embedding API 429 hit for Key ${k+1}. Sleeping ${sleepMs}ms...`);
               Utilities.sleep(sleepMs);
               retries--;
